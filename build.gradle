@@ -203,3 +203,29 @@ pmd {
     consoleOutput = true
     sourceSets = [sourceSets.main]
 }
+
+tasks.register('seedLocal', Exec) {
+    group = 'application'
+    description = 'Loads test accounts and pets into the local buddy-postgres container.'
+
+    def seedDir = layout.projectDirectory.dir('config/seed')
+    def petsJson = providers.fileContents(seedDir.file('pets.json')).asText
+    def seedSql = providers.fileContents(seedDir.file('seed.sql')).asText
+    def backfillSql = providers.fileContents(layout.projectDirectory.file(
+            'src/main/resources/db/migration/V20260827_4__backfill_pet_to_pet_v2.sql')).asText
+
+    commandLine 'docker', 'exec', '-i', 'buddy-postgres',
+            'psql', '-U', 'buddyuser', '-d', 'buddydb',
+            '-v', 'ON_ERROR_STOP=1', '--quiet', '--single-transaction', '-f', '-'
+
+    doFirst {
+        def json = petsJson.get()
+        if (json.contains('$seed_pets$')) {
+            throw new GradleException('pets.json must not contain the $seed_pets$ delimiter')
+        }
+        def loadPets = 'CREATE TEMP TABLE seed_pets ON COMMIT DROP AS SELECT $seed_pets$' +
+                json + '$seed_pets$::JSON AS data;\n'
+        def script = loadPets + seedSql.get() + '\n' + backfillSql.get()
+        standardInput = new ByteArrayInputStream(script.getBytes('UTF-8'))
+    }
+}

@@ -61,6 +61,33 @@ O projeto inclui automação completa para gerenciamento de PRs do Dependabot:
 - **Execução Manual**: Disponível via GitHub Actions
 ---
 
+## 🧪 Dados de Teste Locais
+
+Para testar localmente sem começar com o banco vazio, o projeto tem um seed opcional com 24 pets e três contas de teste. Ele só roda quando você chama.
+
+```bash
+docker compose up -d --wait postgres redis wiremock
+./gradlew bootRun
+# em outro terminal, com a API já ligada:
+./gradlew seedLocal
+```
+
+Ligue os containers antes do `bootRun`. Sem eles, o `bootRun` também sobe o container da API, que ocupa a porta 8080.
+
+Contas criadas, todas com o e-mail confirmado e a senha `Buddy@123`:
+
+| Conta | Perfil |
+|---|---|
+| `test_admin_user@example.com` | `ADMIN` |
+| `test_shelter_user@example.com` | `SHELTER` (dono dos pets) |
+| `test_user@example.com` | `USER` |
+
+- Os pets aparecem em `/api/v1/pets` e em `/api/v2/pets`.
+- Rodar o seed de novo não duplica nada.
+- Os dados ficam em `config/seed/`. Os pets são uma cópia dos pets públicos de produção, sem dados pessoais.
+
+---
+
 ## 📚 Documentação
 
 Toda a documentação técnica detalhada está disponível na **[Wiki do Buddy API](https://github.com/hywenklis/buddy-api/wiki)**. Lá você encontrará:
