@@ -10,19 +10,22 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 
 @Tag(name = "Authentication", description = "Endpoints for user authentication and token refresh")
 public interface AuthControllerDoc {
     @Operation(
         summary = "Authenticate a user",
-        description = "Authenticates a user with email and password, "
-            + "returning access and refresh tokens in cookies and response body."
+        description = "Authenticates a user with email and password. "
+            + "The access and refresh tokens are sent only in HttpOnly cookies "
+            + "(access_token and refresh_token). The response body carries only the profiles."
     )
     @ApiResponses(value = {
         @ApiResponse(
             responseCode = "200",
-            description = "User authenticated successfully",
+            description = "User authenticated successfully. "
+                + "Tokens are set in the access_token and refresh_token cookies.",
             content = @Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = AuthResponse.class)
@@ -48,16 +51,16 @@ public interface AuthControllerDoc {
 
     @Operation(
         summary = "Refresh authentication token",
-        description = "Refreshes the access token using a valid refresh token provided in a cookie."
+        description = "Refreshes the session using a valid refresh token provided in a cookie. "
+            + "The new access and refresh tokens are sent only in HttpOnly cookies, "
+            + "and the response has no body."
     )
     @ApiResponses(value = {
         @ApiResponse(
-            responseCode = "200",
-            description = "Token refreshed successfully",
-            content = @Content(
-                mediaType = MediaType.APPLICATION_JSON_VALUE,
-                schema = @Schema(implementation = AuthResponse.class)
-            )),
+            responseCode = "204",
+            description = "Token refreshed successfully. "
+                + "New tokens are set in the access_token and refresh_token cookies."
+        ),
         @ApiResponse(
             responseCode = "401",
             description = "Unauthorized (e.g., missing or invalid refresh token)",
@@ -65,16 +68,15 @@ public interface AuthControllerDoc {
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class)
             ))})
-    AuthResponse refreshToken(
-        final HttpServletRequest request
+    void refreshToken(
+        HttpServletRequest request,
+        HttpServletResponse response
     );
 
     @Operation(
         summary = "Logout user",
         description = "Invalidates the current session by revoking both access and refresh tokens "
-            + "in the Redis blocklist and clearing HTTP authentication cookies. "
-            + "The client (Web or Mobile) MUST purge any stored tokens from local storage "
-            + "(localStorage, sessionStorage, SecureStore) upon receiving 204 No Content."
+            + "in the Redis blocklist and clearing the access_token and refresh_token cookies."
     )
     @ApiResponses(value = {
         @ApiResponse(
