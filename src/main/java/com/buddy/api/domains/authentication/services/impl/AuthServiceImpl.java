@@ -7,8 +7,10 @@ import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.commons.exceptions.AccountBlockedException;
 import com.buddy.api.commons.exceptions.AccountNotVerifiedException;
 import com.buddy.api.commons.exceptions.AuthenticationException;
+import com.buddy.api.domains.account.services.FindAccount;
 import com.buddy.api.domains.account.services.UpdateAccount;
 import com.buddy.api.domains.authentication.dtos.AuthDto;
+import com.buddy.api.domains.authentication.dtos.CurrentAccountDto;
 import com.buddy.api.domains.authentication.services.AuthService;
 import com.buddy.api.domains.profile.dtos.ProfileDto;
 import com.buddy.api.domains.profile.services.FindProfile;
@@ -45,6 +47,7 @@ public class AuthServiceImpl implements AuthService {
     private final FindProfile findProfile;
     private final JwtUtil jwtUtil;
     private final UpdateAccount updateAccount;
+    private final FindAccount findAccount;
     private final TokenBlocklistService blocklistService;
 
     @Override
@@ -215,6 +218,17 @@ public class AuthServiceImpl implements AuthService {
                 "token"
             );
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CurrentAccountDto getCurrentAccount(final String email) {
+        final var account = findAccount.findByEmail(email);
+        return new CurrentAccountDto(
+            account.accountId(),
+            account.email().value(),
+            fetchAndFilterProfiles(email)
+        );
     }
 
     private void blockToken(final String token) {
