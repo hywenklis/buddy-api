@@ -50,6 +50,7 @@ public class ResetPasswordServiceImpl implements ResetPasswordService {
     public void handlePasswordReset(final PasswordResetEvent event) {
         blocklistService.revokeAllUserTokens(event.email());
         log.info("Password successfully reset and all previous tokens revoked");
+        tokenManager.invalidateAllTokens(event.email());
     }
 
     public record PasswordResetEvent(String email) {

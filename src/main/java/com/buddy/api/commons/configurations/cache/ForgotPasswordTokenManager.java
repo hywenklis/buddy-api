@@ -19,6 +19,10 @@ public class ForgotPasswordTokenManager {
     private static final String GET_AND_DELETE_SCRIPT =
         "local value = redis.call('get', KEYS[1]); "
             + "if value then redis.call('del', KEYS[1]); end; return value";
+    private static final String DELETE_IF_CURRENT_SCRIPT =
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            + "return redis.call('del', KEYS[1]) else return 0 end";
+    private static final String CURRENT_TOKEN_KEY_PREFIX = "email:";
 
     private final CacheInitializer cacheInitializer;
     private final RedisConnectionFactory redisConnectionFactory;
@@ -32,10 +36,14 @@ public class ForgotPasswordTokenManager {
     public String generateAndStoreToken(final String userEmail) {
         String token = UUID.randomUUID().toString();
         forgotPasswordTokenCache.put(token, userEmail);
+        forgotPasswordTokenCache.put(currentTokenKey(userEmail), token);
         return token;
     }
 
     public String getEmailByToken(final String token) {
+        if (token == null || token.startsWith(CURRENT_TOKEN_KEY_PREFIX)) {
+            return null;
+        }
         Cache.ValueWrapper valueWrapper = forgotPasswordTokenCache.get(token);
         if (valueWrapper != null && valueWrapper.get() != null) {
             return (String) valueWrapper.get();
@@ -44,6 +52,9 @@ public class ForgotPasswordTokenManager {
     }
 
     public String consumeToken(final String token) {
+        if (token == null || token.startsWith(CURRENT_TOKEN_KEY_PREFIX)) {
+            return null;
+        }
         RedisCache redisCache = (RedisCache) forgotPasswordTokenCache;
         var cacheConfiguration = redisCache.getCacheConfiguration();
         byte[] key = serializeKey(cacheConfiguration, redisCache.getName(), token);
@@ -62,11 +73,41 @@ public class ForgotPasswordTokenManager {
             }
         }
 
-        return deserializeValue(cacheConfiguration, value);
+        String email = deserializeValue(cacheConfiguration, value);
+        return email != null && releaseCurrentToken(redisCache, email, token) ? email : null;
     }
 
     public void invalidateToken(final String token) {
         forgotPasswordTokenCache.evict(token);
+    }
+
+    public void invalidateAllTokens(final String userEmail) {
+        forgotPasswordTokenCache.evict(currentTokenKey(userEmail));
+    }
+
+    private boolean releaseCurrentToken(
+        final RedisCache redisCache,
+        final String email,
+        final String token
+    ) {
+        var cacheConfiguration = redisCache.getCacheConfiguration();
+        byte[] key = serializeKey(cacheConfiguration, redisCache.getName(), currentTokenKey(email));
+        byte[] expectedToken = toBytes(cacheConfiguration.getValueSerializationPair().write(token));
+
+        try (RedisConnection connection = redisConnectionFactory.getConnection()) {
+            Long deleted = connection.scriptingCommands().eval(
+                DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8),
+                ReturnType.INTEGER,
+                1,
+                key,
+                expectedToken
+            );
+            return Long.valueOf(1L).equals(deleted);
+        }
+    }
+
+    private String currentTokenKey(final String email) {
+        return CURRENT_TOKEN_KEY_PREFIX + email;
     }
 
     private byte[] serializeKey(

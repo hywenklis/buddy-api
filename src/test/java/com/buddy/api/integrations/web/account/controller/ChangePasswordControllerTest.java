@@ -1,6 +1,7 @@
 package com.buddy.api.integrations.web.account.controller;
 
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
+import static com.buddy.api.customverifications.CustomErrorVerifications.expectNotFoundFrom;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.buddy.api.commons.configurations.cache.ForgotPasswordTokenManager;
 import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.components.AccountComponent.AuthenticatedTestUser;
 import com.buddy.api.domains.account.entities.AccountEntity;
@@ -17,6 +19,7 @@ import com.buddy.api.domains.audit.entities.SecurityAuditEventEntity;
 import com.buddy.api.domains.audit.enums.SecurityEventType;
 import com.buddy.api.integrations.IntegrationTestAbstract;
 import com.buddy.api.web.accounts.requests.ChangePasswordRequest;
+import com.buddy.api.web.accounts.requests.ResetPasswordRequest;
 import com.buddy.api.web.authentication.requests.AuthRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -37,9 +40,13 @@ import org.springframework.test.context.ActiveProfiles;
 class ChangePasswordControllerTest extends IntegrationTestAbstract {
 
     private static final String CHANGE_PASSWORD_URL = "/v1/accounts/password";
+    private static final String RESET_PASSWORD_URL = "/v1/accounts/password/reset";
 
     @Autowired
     private TokenBlocklistService tokenBlocklistService;
+
+    @Autowired
+    private ForgotPasswordTokenManager forgotPasswordTokenManager;
 
     private AuthenticatedTestUser testUser;
 
@@ -114,6 +121,40 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(verifyTokenRequest)))
                 .andExpect(status().isBadRequest());
 
+            waitUntilWireMockReceives(1);
+        }
+
+        @Test
+        @DisplayName("Should reject a reset link issued before the password was changed")
+        void shouldRejectResetLinkIssuedBeforePasswordChange() throws Exception {
+            WireMock.setScenarioState("MANAGER_AUTH_SCENARIO", "SUCCESS_STATE");
+            WireMock.setScenarioState("MANAGER_PASSWORD_CHANGED_EMAIL_SCENARIO", "SUCCESS_STATE");
+
+            String resetToken = forgotPasswordTokenManager.generateAndStoreToken(
+                testUser.account().getEmail().value());
+            String newPassword = RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!";
+            ChangePasswordRequest request = new ChangePasswordRequest(
+                testUser.plainPassword(),
+                newPassword
+            );
+
+            mockMvc.perform(patch(CHANGE_PASSWORD_URL)
+                    .header(AUTHORIZATION, BEARER + testUser.jwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNoContent());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(new ResetPasswordRequest(
+                        resetToken,
+                        RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!"))))
+            ).forField("token", "Invalid or expired reset token");
+
+            AccountEntity updatedAccount = accountRepository
+                .findById(testUser.account().getAccountId()).orElseThrow();
+            assertThat(passwordEncoder.matches(newPassword, updatedAccount.getPassword())).isTrue();
             waitUntilWireMockReceives(1);
         }
 

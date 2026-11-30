@@ -1,5 +1,6 @@
 package com.buddy.api.domains.account.password.services.impl;
 
+import com.buddy.api.commons.configurations.cache.ForgotPasswordTokenManager;
 import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.commons.exceptions.DomainException;
 import com.buddy.api.commons.exceptions.InvalidCurrentPasswordException;
@@ -33,6 +34,7 @@ public class ChangePasswordServiceImpl implements ChangePasswordService {
     private final EmailSender emailSender;
     private final SecurityAuditService securityAuditService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ForgotPasswordTokenManager forgotPasswordTokenManager;
 
     @Override
     @Transactional
@@ -80,6 +82,7 @@ public class ChangePasswordServiceImpl implements ChangePasswordService {
         );
 
         emailSender.dispatchPasswordChangedNotification(event.accountId(), event.email());
+        forgotPasswordTokenManager.invalidateAllTokens(event.email().value());
     }
 
     public record PasswordChangedEvent(

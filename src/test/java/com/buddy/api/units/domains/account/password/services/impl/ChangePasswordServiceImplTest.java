@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.buddy.api.commons.configurations.cache.ForgotPasswordTokenManager;
 import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.commons.exceptions.DomainException;
 import com.buddy.api.commons.exceptions.InvalidCurrentPasswordException;
@@ -56,6 +57,9 @@ class ChangePasswordServiceImplTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private ForgotPasswordTokenManager forgotPasswordTokenManager;
+
     @InjectMocks
     private ChangePasswordServiceImpl service;
 
@@ -99,7 +103,8 @@ class ChangePasswordServiceImplTest {
         assertThat(eventCaptor.getValue().email()).isEqualTo(new EmailAddress(email));
         assertThat(eventCaptor.getValue().ipAddress()).isEqualTo(ipAddress);
         assertThat(eventCaptor.getValue().userAgent()).isEqualTo(userAgent);
-        verifyNoInteractions(blocklistService, securityAuditService, emailSender);
+        verifyNoInteractions(blocklistService, securityAuditService, emailSender,
+            forgotPasswordTokenManager);
     }
 
     @Test
@@ -120,6 +125,7 @@ class ChangePasswordServiceImplTest {
         service.handlePasswordChanged(event);
 
         verify(blocklistService).revokeAllUserTokens(new EmailAddress(email).value());
+        verify(forgotPasswordTokenManager).invalidateAllTokens(new EmailAddress(email).value());
         verify(securityAuditService).logEvent(accountId, SecurityEventType.PASSWORD_CHANGED,
             ipAddress, userAgent);
         verify(emailSender).dispatchPasswordChangedNotification(accountId,
