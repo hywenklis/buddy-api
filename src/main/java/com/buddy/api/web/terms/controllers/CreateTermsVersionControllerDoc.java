@@ -19,7 +19,10 @@ public interface CreateTermsVersionControllerDoc {
             "Creates a new version of the Terms of Use Only ADMIN users can perform this "
                 + "operation. If isActive is true, "
                 + "all previous active versions will be deactivated.",
-        security = @SecurityRequirement(name = "bearerAuth"))
+        security = {
+            @SecurityRequirement(name = "cookieAuth"),
+            @SecurityRequirement(name = "bearerAuth")
+        })
     @ApiResponses(value = {
         @ApiResponse(responseCode = "201", description = "Terms version created successfully",
             content = @Content(mediaType = "application/json",
