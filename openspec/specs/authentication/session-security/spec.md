@@ -60,7 +60,7 @@ O sistema SHALL entregar o access token e o refresh token ao cliente somente nos
 
 - **WHEN** `POST /v1/auth/login` recebe e-mail ou senha incorretos
 - **THEN** a resposta SHALL ter status `401`
-- **AND** a resposta SHALL NOT conter header `Set-Cookie`.
+- **AND** a resposta SHALL NOT conter os cookies `access_token` e `refresh_token`.
 
 #### Scenario: Refresh com token inválido não grava cookies
 
@@ -77,7 +77,8 @@ O sistema SHALL entregar o access token e o refresh token ao cliente somente nos
 #### Scenario: Tokens enviados por header continuam aceitos
 
 - **WHEN** um cliente sem cookies (por exemplo CLI, Postman ou um cliente mobile) envia o access token em `Authorization: Bearer` ou o refresh token em `X-Refresh-Token` ou `Refresh-Token`
-- **THEN** o sistema SHALL aceitar esses headers como alternativa aos cookies.
+- **THEN** o sistema SHALL aceitar esses headers como alternativa aos cookies na requisição
+- **AND** os tokens novos emitidos pelo login e pelo refresh SHALL continuar sendo entregues somente nos headers `Set-Cookie`, de onde esse cliente deve lê-los.
 
 ### Requirement: Automatic Flyway Migration Bootstrap on Spring Boot 4
 
