@@ -72,6 +72,7 @@ public class ChangePasswordServiceImpl implements ChangePasswordService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handlePasswordChanged(final PasswordChangedEvent event) {
         blocklistService.revokeAllUserTokens(event.email().value());
+        forgotPasswordTokenManager.invalidateAllTokens(event.email().value());
         log.info("All tokens revoked for account: {}", event.accountId());
 
         securityAuditService.logEvent(
@@ -82,7 +83,6 @@ public class ChangePasswordServiceImpl implements ChangePasswordService {
         );
 
         emailSender.dispatchPasswordChangedNotification(event.accountId(), event.email());
-        forgotPasswordTokenManager.invalidateAllTokens(event.email().value());
     }
 
     public record PasswordChangedEvent(

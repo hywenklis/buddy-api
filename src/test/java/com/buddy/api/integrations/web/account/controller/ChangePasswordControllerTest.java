@@ -7,6 +7,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,9 +33,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 @DisplayName("Change Password Controller Tests")
 @ActiveProfiles("test")
@@ -45,7 +50,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
     @Autowired
     private TokenBlocklistService tokenBlocklistService;
 
-    @Autowired
+    @MockitoSpyBean
     private ForgotPasswordTokenManager forgotPasswordTokenManager;
 
     private AuthenticatedTestUser testUser;
@@ -156,6 +161,35 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                 .findById(testUser.account().getAccountId()).orElseThrow();
             assertThat(passwordEncoder.matches(newPassword, updatedAccount.getPassword())).isTrue();
             waitUntilWireMockReceives(1);
+        }
+
+        @Test
+        @DisplayName("Should audit and notify the password change when reset link eviction fails")
+        void shouldAuditAndNotifyWhenResetLinkEvictionFails() throws Exception {
+            WireMock.setScenarioState("MANAGER_AUTH_SCENARIO", "SUCCESS_STATE");
+            WireMock.setScenarioState("MANAGER_PASSWORD_CHANGED_EMAIL_SCENARIO", "SUCCESS_STATE");
+
+            String email = testUser.account().getEmail().value();
+            doThrow(new RedisConnectionFailureException("Redis unavailable"))
+                .when(forgotPasswordTokenManager).invalidateAllTokens(email);
+            ChangePasswordRequest request = new ChangePasswordRequest(
+                testUser.plainPassword(),
+                RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!"
+            );
+
+            mockMvc.perform(patch(CHANGE_PASSWORD_URL)
+                    .header(AUTHORIZATION, BEARER + testUser.jwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNoContent());
+
+            assertThat(securityAuditEventRepository.findAll())
+                .filteredOn(event -> event.getAccountId()
+                    .equals(testUser.account().getAccountId()))
+                .extracting(SecurityAuditEventEntity::getEventType)
+                .containsExactly(SecurityEventType.PASSWORD_CHANGED);
+            waitUntilWireMockReceives(1);
+            Mockito.verify(forgotPasswordTokenManager, times(3)).invalidateAllTokens(email);
         }
 
         @Test

@@ -164,6 +164,15 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
         }
 
         @Test
+        @DisplayName("Should execute fallbackInvalidateAllTokens without throwing exception")
+        void should_execute_invalidate_all_tokens_fallback_gracefully() {
+            forgotPasswordTokenManager.fallbackInvalidateAllTokens(
+                userEmail, new RuntimeException("Redis connection error"));
+
+            verifyNoInteractions(forgotPasswordTokenCache);
+        }
+
+        @Test
         @DisplayName("Should consume token by returning email and invalidating it")
         void should_consume_token_and_return_email() {
             String token = "token-to-consume";

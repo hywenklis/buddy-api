@@ -1,10 +1,12 @@
 package com.buddy.api.commons.configurations.cache;
 
+import io.github.resilience4j.retry.annotation.Retry;
 import jakarta.annotation.PostConstruct;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.cache.RedisCache;
@@ -13,9 +15,11 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.ReturnType;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ForgotPasswordTokenManager {
+    private static final String RESILIENCE_INSTANCE = "tokenBlocklist";
     private static final String GET_AND_DELETE_SCRIPT =
         "local value = redis.call('get', KEYS[1]); "
             + "if value then redis.call('del', KEYS[1]); end; return value";
@@ -81,8 +85,14 @@ public class ForgotPasswordTokenManager {
         forgotPasswordTokenCache.evict(token);
     }
 
+    @Retry(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackInvalidateAllTokens")
     public void invalidateAllTokens(final String userEmail) {
         forgotPasswordTokenCache.evict(currentTokenKey(userEmail));
+    }
+
+    public void fallbackInvalidateAllTokens(final String userEmail, final Throwable ex) {
+        log.error("Failed to invalidate forgot-password tokens in Redis after retries: {}",
+            ex.getMessage(), ex);
     }
 
     private boolean releaseCurrentToken(
