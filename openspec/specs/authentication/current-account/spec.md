@@ -1,0 +1,42 @@
+# Authentication Current Account Specification
+
+## Purpose
+
+Definir a rota `GET /v1/auth/me`, que devolve a conta da sessão atual para o front-end usar como fonte da sessão, sem depender de dados guardados no navegador.
+
+## Requirements
+
+### Requirement: Current Account From the Session
+
+O sistema SHALL responder `GET /v1/auth/me` com a conta identificada pelo access token da requisição (cookie `access_token` ou, na ausência dele, header `Authorization: Bearer`), usando o `AuthenticatedUser` carregado pelo `JwtAuthenticationFilter` e nunca dados enviados em parâmetros da requisição.
+
+#### Scenario: Sessão válida
+
+- **WHEN** um cliente envia `GET /v1/auth/me` com um access token válido no cookie `access_token` ou no header `Authorization: Bearer`
+- **THEN** o sistema SHALL retornar `200 OK` com `accountId`, `email`, `isVerified` e `profiles`
+- **AND** `profiles` SHALL seguir o mesmo filtro do login, omitindo perfis apagados e perfis `ADMIN`.
+
+#### Scenario: Conta ainda não verificada
+
+- **WHEN** a conta da sessão ainda não confirmou o e-mail
+- **THEN** o sistema SHALL retornar `200 OK` com `isVerified` igual a `false`, derivado da ausência da autoridade `SCOPE_VERIFIED`.
+
+#### Scenario: Parâmetros que apontam outra conta
+
+- **WHEN** a requisição traz parâmetros que indicam outra conta
+- **THEN** o sistema SHALL ignorá-los e retornar somente a conta da sessão.
+
+### Requirement: Session Validation in CurrentAccountService
+
+`CurrentAccountService` SHALL validar a sessão a partir do `AuthenticatedUser`, sem nova consulta da conta ao banco, porque a rota fica sob o `permitAll` de `/v1/auth/**` no `SecurityConfig`.
+
+#### Scenario: Sem sessão válida
+
+- **WHEN** o access token está ausente, é inválido, expirou ou foi revogado por logout ou troca de senha
+- **THEN** o sistema SHALL retornar `401 Unauthorized` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`, com os headers CORS da origem permitida.
+
+#### Scenario: Conta bloqueada ou apagada
+
+- **WHEN** a conta da sessão está bloqueada ou apagada
+- **THEN** o sistema SHALL lançar `AccountUnavailableException` retornando `403 Forbidden` no campo `credentials` com a mensagem `"Account is not available"`
+- **AND** o sistema SHALL NOT consultar os perfis da conta.
