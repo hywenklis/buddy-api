@@ -7,3 +7,4 @@ build/
 out/
 bin/
 compose.yml
+config/seed/
