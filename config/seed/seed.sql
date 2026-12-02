@@ -5,17 +5,17 @@ BEGIN
     END IF;
 END $$;
 
--- Hash of the documented local test password Buddy@123.
-\set test_password_hash '$2a$10$zeq4IntXXpGSL8cA19pMM..WDYwvtbPBByOazl0.9kMyeSx/oT3AC'
-
+WITH seed_password (hash) AS (
+    VALUES ('$2a$10$zeq4IntXXpGSL8cA19pMM..WDYwvtbPBByOazl0.9kMyeSx/oT3AC')
+)
 INSERT INTO account (account_id, email, password, terms_of_user_consent, is_verified)
-VALUES
-    ('5eed0000-0000-4000-8000-000000000001', 'test_admin_user@example.com',
-     :'test_password_hash', TRUE, TRUE),
-    ('5eed0000-0000-4000-8000-000000000002', 'test_shelter_user@example.com',
-     :'test_password_hash', TRUE, TRUE),
-    ('5eed0000-0000-4000-8000-000000000003', 'test_user@example.com',
-     :'test_password_hash', TRUE, TRUE)
+SELECT seed.account_id::UUID, seed.email, seed_password.hash, TRUE, TRUE
+FROM (VALUES
+    ('5eed0000-0000-4000-8000-000000000001', 'test_admin_user@example.com'),
+    ('5eed0000-0000-4000-8000-000000000002', 'test_shelter_user@example.com'),
+    ('5eed0000-0000-4000-8000-000000000003', 'test_user@example.com')
+) AS seed (account_id, email)
+CROSS JOIN seed_password
 ON CONFLICT DO NOTHING;
 
 INSERT INTO profile (profile_id, account_id, name, profile_type)
@@ -35,8 +35,6 @@ WHERE NOT EXISTS (
 )
 ON CONFLICT DO NOTHING;
 
--- The v1 shelter email must match the SHELTER account so that
--- V20260827_4__backfill_pet_to_pet_v2.sql links the pets to its profile.
 INSERT INTO shelter (id, name_shelter, name_responsible, cpf_responsible, address, email)
 VALUES (
     '5eed0000-0000-4000-8000-000000000021',
