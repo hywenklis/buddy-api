@@ -290,7 +290,7 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
         private void stubCurrentTokenCheck(final String token, final Long result) {
             when(redisConnection.scriptingCommands()).thenReturn(redisScriptingCommands);
             when(redisScriptingCommands.eval(
-                any(byte[].class),
+                eq(DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8)),
                 eq(ReturnType.INTEGER),
                 eq(1),
                 eq(("forgotPasswordToken::email:" + userEmail).getBytes()),
