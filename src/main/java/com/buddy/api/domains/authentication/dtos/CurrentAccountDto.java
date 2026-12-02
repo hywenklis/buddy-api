@@ -7,5 +7,6 @@ import java.util.UUID;
 public record CurrentAccountDto(
     UUID accountId,
     String email,
+    Boolean isVerified,
     List<ProfileDto> profiles
 ) { }

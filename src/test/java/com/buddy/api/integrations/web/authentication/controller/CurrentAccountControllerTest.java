@@ -86,6 +86,7 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
             .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
             .andExpect(jsonPath("$.accountId", equalTo(account.getAccountId().toString())))
             .andExpect(jsonPath("$.email", equalTo(account.getEmail().value())))
+            .andExpect(jsonPath("$.isVerified", equalTo(true)))
             .andExpect(jsonPath("$.profiles.length()", equalTo(1)))
             .andExpect(jsonPath("$.profiles[0].name", equalTo(userProfile.getName())))
             .andExpect(
@@ -96,6 +97,34 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
                     "$.profiles[0].profileType",
                     equalTo(userProfile.getProfileType().name()))
             );
+    }
+
+    @Test
+    @DisplayName("Should return the account of the Authorization bearer token without a cookie")
+    void should_return_current_account_from_bearer_token() throws Exception {
+        final var plainPassword = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = saveAccount(plainPassword);
+        final var accessToken = accessTokenFrom(login(account, plainPassword));
+
+        mockMvc.perform(get(CURRENT_ACCOUNT_URL)
+                .header(ORIGIN, WEB_ORIGIN)
+                .header(AUTHORIZATION, BEARER + accessToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId", equalTo(account.getAccountId().toString())))
+            .andExpect(jsonPath("$.email", equalTo(account.getEmail().value())));
+    }
+
+    @Test
+    @DisplayName("Should return isVerified false for an unverified account")
+    void should_return_is_verified_false_for_unverified_account() throws Exception {
+        final var plainPassword = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = saveAccount(plainPassword, false);
+        final var accessToken = accessTokenFrom(login(account, plainPassword));
+
+        performCurrentAccountRequest(new Cookie(ACCESS_TOKEN_NAME, accessToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId", equalTo(account.getAccountId().toString())))
+            .andExpect(jsonPath("$.isVerified", equalTo(false)));
     }
 
     @Test
@@ -231,7 +260,7 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
         );
 
         expectErrorStatusFrom(result, FORBIDDEN)
-            .forField("credentials", "Account is not available")
+            .forField(CREDENTIALS_NAME, "Account is not available")
             .withTotalErrors(1);
     }
 
@@ -250,15 +279,19 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
         );
 
         expectErrorStatusFrom(result, FORBIDDEN)
-            .forField("credentials", "Account is not available")
+            .forField(CREDENTIALS_NAME, "Account is not available")
             .withTotalErrors(1);
         result.andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN));
     }
 
     private AccountEntity saveAccount(final String plainPassword) {
+        return saveAccount(plainPassword, true);
+    }
+
+    private AccountEntity saveAccount(final String plainPassword, final boolean isVerified) {
         final var account = validAccountEntity()
             .password(passwordEncoder.encode(plainPassword))
-            .isVerified(true)
+            .isVerified(isVerified)
             .build();
         return accountRepository.save(account);
     }

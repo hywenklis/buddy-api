@@ -1,6 +1,5 @@
 package com.buddy.api.units.domains.authentication.services.impl;
 
-import static com.buddy.api.builders.account.AccountBuilder.validAccountDto;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,13 +18,9 @@ import com.buddy.api.commons.configurations.security.jwt.JwtUtil;
 import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.commons.exceptions.AccountBlockedException;
 import com.buddy.api.commons.exceptions.AccountNotVerifiedException;
-import com.buddy.api.commons.exceptions.AccountUnavailableException;
 import com.buddy.api.commons.exceptions.AuthenticationException;
-import com.buddy.api.commons.exceptions.NotFoundException;
-import com.buddy.api.domains.account.services.FindAccount;
 import com.buddy.api.domains.account.services.UpdateAccount;
 import com.buddy.api.domains.authentication.dtos.AuthDto;
-import com.buddy.api.domains.authentication.dtos.CurrentAccountDto;
 import com.buddy.api.domains.authentication.services.impl.AuthServiceImpl;
 import com.buddy.api.domains.profile.enums.ProfileTypeEnum;
 import com.buddy.api.domains.profile.services.FindProfile;
@@ -71,9 +66,6 @@ class AuthServiceTest extends UnitTestAbstract {
 
     @Mock
     private UpdateAccount updateAccount;
-
-    @Mock
-    private FindAccount findAccount;
 
     @Mock
     private TokenBlocklistService blocklistService;
@@ -517,54 +509,5 @@ class AuthServiceTest extends UnitTestAbstract {
             .isInstanceOf(AuthenticationException.class)
             .hasMessage("Invalid token format")
             .hasFieldOrPropertyWithValue("fieldName", "token");
-    }
-
-    @Test
-    @DisplayName("Should return current account with deleted and ADMIN profiles filtered out")
-    void should_return_current_account_with_filtered_profiles() {
-        final var account = validAccountDto().accountId(UUID.randomUUID()).build();
-        final var email = account.email().value();
-
-        final var activeProfile = ProfileBuilder.profileDto().isDeleted(false).build();
-        final var adminProfile =
-            ProfileBuilder.profileDto().profileType(ProfileTypeEnum.ADMIN).isDeleted(false).build();
-        final var deletedProfile = ProfileBuilder.profileDto().isDeleted(true).build();
-
-        when(findAccount.findByEmail(email)).thenReturn(account);
-        when(findProfile.findByAccountEmail(account.email()))
-            .thenReturn(List.of(activeProfile, adminProfile, deletedProfile));
-
-        final var result = authService.getCurrentAccount(email);
-
-        assertThat(result).isEqualTo(
-            new CurrentAccountDto(account.accountId(), email, List.of(activeProfile))
-        );
-        verify(findAccount, times(1)).findByEmail(email);
-        verify(findProfile, times(1)).findByAccountEmail(account.email());
-        verifyNoInteractions(jwtUtil, blocklistService, updateAccount);
-    }
-
-    @Test
-    @DisplayName("Should propagate NotFoundException when current account does not exist")
-    void should_propagate_not_found_when_current_account_does_not_exist() {
-        when(findAccount.findByEmail(EMAIL_VALUE))
-            .thenThrow(new NotFoundException("email", "Account not found"));
-
-        assertThatThrownBy(() -> authService.getCurrentAccount(EMAIL_VALUE))
-            .isInstanceOf(NotFoundException.class)
-            .hasMessage("Account not found");
-        verifyNoInteractions(findProfile);
-    }
-
-    @Test
-    @DisplayName("Should propagate AccountUnavailableException when current account is blocked")
-    void should_propagate_account_unavailable_when_current_account_is_blocked() {
-        when(findAccount.findByEmail(EMAIL_VALUE))
-            .thenThrow(new AccountUnavailableException("credentials", "Account is not available"));
-
-        assertThatThrownBy(() -> authService.getCurrentAccount(EMAIL_VALUE))
-            .isInstanceOf(AccountUnavailableException.class)
-            .hasMessage("Account is not available");
-        verifyNoInteractions(findProfile);
     }
 }

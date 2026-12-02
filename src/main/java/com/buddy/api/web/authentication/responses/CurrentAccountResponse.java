@@ -5,5 +5,6 @@ import java.util.UUID;
 
 public record CurrentAccountResponse(UUID accountId,
                                      String email,
+                                     Boolean isVerified,
                                      List<ProfileResponse> profiles
 ) { }
