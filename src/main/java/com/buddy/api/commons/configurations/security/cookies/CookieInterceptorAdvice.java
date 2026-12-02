@@ -14,9 +14,6 @@ import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
-// Cookies are written here because Spring calls beforeBodyWrite only after a converter accepted
-// the negotiated media type. Cookies added in the handler, directly or as ResponseEntity headers,
-// reach the servlet response first and stay on the error response when negotiation fails.
 @Slf4j
 @ControllerAdvice
 @RequiredArgsConstructor

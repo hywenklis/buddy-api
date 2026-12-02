@@ -1,8 +1,6 @@
 package com.buddy.api.units.commons.configurations.secutiry.cookies;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -47,7 +45,7 @@ class CookieManagerTest extends UnitTestAbstract {
         MockHttpServletRequest servletRequest = new MockHttpServletRequest();
 
         cookieManager.deferCookies(servletRequest, ACCESS_TOKEN, REFRESH_TOKEN);
-        verify(cookieFactory, never()).addAuthCookies(any(), any(), any());
+        verifyNoInteractions(cookieFactory);
 
         cookieManager.writeDeferredCookies(servletRequest, response);
         cookieManager.writeDeferredCookies(servletRequest, response);
