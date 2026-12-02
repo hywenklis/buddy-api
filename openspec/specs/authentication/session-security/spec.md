@@ -39,6 +39,46 @@ O sistema SHALL emitir exatamente um header `Set-Cookie` para `access_token` e u
 - **WHEN** `CookieFactory.invalidateAuthCookies` limpa os cookies de autenticação na resposta HTTP
 - **THEN** a resposta SHALL conter exatamente 2 headers `Set-Cookie` com valor vazio, `Max-Age=0`, `Path=/`, `HttpOnly`, `Secure` e `SameSite=Strict`.
 
+### Requirement: Session Tokens Delivered Only in HttpOnly Cookies
+
+O sistema SHALL entregar o access token e o refresh token ao cliente somente nos cookies `access_token` e `refresh_token`, nunca no corpo da resposta. Os cookies de login SHALL ser gravados somente depois que a negociação de conteúdo aceitar o formato da resposta, para que nenhuma resposta de erro carregue cookies de sessão.
+
+#### Scenario: Login bem-sucedido entrega os tokens só nos cookies
+
+- **WHEN** um cliente envia credenciais válidas para `POST /v1/auth/login`
+- **THEN** a resposta SHALL ter status `200` e um corpo `AuthResponse` contendo somente `profiles`
+- **AND** a resposta SHALL gravar os cookies `access_token` e `refresh_token` conforme o requisito "Single Strict Set-Cookie Header per Auth Cookie"
+- **AND** o corpo SHALL NOT conter os campos `accessToken` ou `refreshToken`.
+
+#### Scenario: Refresh bem-sucedido responde 204 sem corpo
+
+- **WHEN** um cliente envia um refresh token válido para `POST /v1/auth/refresh`
+- **THEN** a resposta SHALL ter status `204 No Content`, sem corpo
+- **AND** a resposta SHALL gravar novos cookies `access_token` e `refresh_token`, que autenticam as rotas protegidas.
+
+#### Scenario: Login com credenciais inválidas não grava cookies
+
+- **WHEN** `POST /v1/auth/login` recebe e-mail ou senha incorretos
+- **THEN** a resposta SHALL ter status `401`
+- **AND** a resposta SHALL NOT conter header `Set-Cookie`.
+
+#### Scenario: Refresh com token inválido não grava cookies
+
+- **WHEN** `POST /v1/auth/refresh` recebe um refresh token inválido, expirado ou ausente
+- **THEN** a resposta SHALL ter status `401`
+- **AND** a resposta SHALL NOT conter os cookies `access_token` e `refresh_token`.
+
+#### Scenario: Login com formato de resposta não atendido não grava cookies
+
+- **WHEN** `POST /v1/auth/login` recebe credenciais válidas com um header `Accept` que a API não consegue atender
+- **THEN** a resposta SHALL ter status `406`
+- **AND** a resposta SHALL NOT conter header `Set-Cookie`, porque `CookieInterceptorAdvice` só grava os cookies em `beforeBodyWrite`, depois da negociação de conteúdo.
+
+#### Scenario: Tokens enviados por header continuam aceitos
+
+- **WHEN** um cliente sem cookies (por exemplo CLI, Postman ou um cliente mobile) envia o access token em `Authorization: Bearer` ou o refresh token em `X-Refresh-Token` ou `Refresh-Token`
+- **THEN** o sistema SHALL aceitar esses headers como alternativa aos cookies.
+
 ### Requirement: Automatic Flyway Migration Bootstrap on Spring Boot 4
 
 O projeto `buddy-api` SHALL incluir o starter oficial do Flyway para Spring Boot 4 para garantir que as migrações SQL sejam executadas automaticamente na inicialização da aplicação.
