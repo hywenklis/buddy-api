@@ -3,6 +3,7 @@ package com.buddy.api.integrations.web.email.controller;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectManyRequestFrom;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectNotFoundFrom;
+import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.buddy.api.builders.account.AccountBuilder;
+import com.buddy.api.commons.configurations.cache.TokenManager;
 import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.integrations.IntegrationTestAbstract;
@@ -20,6 +22,7 @@ import com.buddy.api.utils.RandomEmailUtils;
 import com.buddy.api.web.accounts.requests.ConfirmEmailRequest;
 import com.buddy.api.web.accounts.requests.RequestEmailVerificationRequest;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -27,6 +30,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -38,8 +43,14 @@ import org.springframework.http.MediaType;
 @DisplayName("Email Verification Controller Tests")
 class EmailVerificationControllerTest extends IntegrationTestAbstract {
 
+    private static final Pattern VERIFICATION_TOKEN_PATTERN =
+        Pattern.compile("token=([0-9a-f-]{36})");
+
     @Autowired
     private RateLimitProperties rateLimitProperties;
+
+    @Autowired
+    private TokenManager tokenManager;
 
     private AccountEntity testUser;
     private Cache verificationTokenCache;
@@ -161,8 +172,8 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
         @Test
         @DisplayName("Should confirm email publicly and consume token on valid request")
         void confirm_withValidToken_shouldUpdateAccountAndReturnOk() throws Exception {
-            final String tokenValue = UUID.randomUUID().toString();
-            verificationTokenCache.put(tokenValue, testUser.getEmail().value());
+            final String tokenValue =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
 
             final var request = ConfirmEmailRequest.builder().token(tokenValue).build();
 
@@ -184,8 +195,8 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
             testUser.setIsVerified(true);
             accountRepository.save(testUser);
 
-            final String tokenValue = UUID.randomUUID().toString();
-            verificationTokenCache.put(tokenValue, testUser.getEmail().value());
+            final String tokenValue =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
 
             final var request = ConfirmEmailRequest.builder().token(tokenValue).build();
 
@@ -215,8 +226,8 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
         @Test
         @DisplayName("Should return 404 Not Found when reusing an already consumed token")
         void confirm_whenReusingConsumedToken_shouldReturnNotFound() throws Exception {
-            final String tokenValue = UUID.randomUUID().toString();
-            verificationTokenCache.put(tokenValue, testUser.getEmail().value());
+            final String tokenValue =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
             final var request = ConfirmEmailRequest.builder().token(tokenValue).build();
 
             mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
@@ -232,10 +243,109 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
         }
 
         @Test
+        @DisplayName("Should reject the previous verification link after a new one is requested")
+        void confirm_withPreviousTokenAfterNewOneIsUsed_shouldReturnNotFound() throws Exception {
+            final String previousToken =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
+            final String currentToken =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
+
+            mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        ConfirmEmailRequest.builder().token(currentToken).build())))
+                .andExpect(status().isOk());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        ConfirmEmailRequest.builder().token(previousToken).build())))
+            ).forField("token", "Invalid or expired verification token.");
+        }
+
+        @Test
+        @DisplayName("Should keep the new verification link valid after the previous one is "
+            + "rejected")
+        void confirm_withPreviousTokenFirst_shouldKeepCurrentTokenValid() throws Exception {
+            final String previousToken =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
+            final String currentToken =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        ConfirmEmailRequest.builder().token(previousToken).build())))
+            ).forField("token", "Invalid or expired verification token.");
+
+            final AccountEntity accountAfterRejection =
+                accountRepository.findById(testUser.getAccountId()).orElseThrow();
+            assertThat(accountAfterRejection.getIsVerified()).isFalse();
+
+            mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        ConfirmEmailRequest.builder().token(currentToken).build())))
+                .andExpect(status().isOk());
+
+            final AccountEntity updatedUser =
+                accountRepository.findById(testUser.getAccountId()).orElseThrow();
+            assertThat(updatedUser.getIsVerified()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should reject the previous verification link after a new one is requested "
+            + "through the API")
+        void confirm_withPreviousTokenRequestedThroughApi_shouldReturnNotFound() throws Exception {
+            setupSuccessScenario();
+            final var request = RequestEmailVerificationRequest.builder()
+                .email(testUser.getEmail().value())
+                .build();
+
+            mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_REQUEST)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+
+            waitUntilWireMockReceives(1);
+            final String previousToken = sentVerificationTokens().getFirst();
+
+            mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_REQUEST)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+
+            waitUntilWireMockReceives(2);
+            final String currentToken = sentVerificationTokens().stream()
+                .filter(token -> !token.equals(previousToken))
+                .findFirst()
+                .orElseThrow();
+
+            mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        ConfirmEmailRequest.builder().token(currentToken).build())))
+                .andExpect(status().isOk());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_CONFIRM)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        ConfirmEmailRequest.builder().token(previousToken).build())))
+            ).forField("token", "Invalid or expired verification token.");
+
+            final AccountEntity updatedUser =
+                accountRepository.findById(testUser.getAccountId()).orElseThrow();
+            assertThat(updatedUser.getIsVerified()).isTrue();
+        }
+
+        @Test
         @DisplayName("Should allow only one concurrent request to consume a verification token")
         void confirm_concurrentRequests_shouldAllowOnlyOne() throws Exception {
-            final String tokenValue = UUID.randomUUID().toString();
-            verificationTokenCache.put(tokenValue, testUser.getEmail().value());
+            final String tokenValue =
+                tokenManager.generateAndStoreToken(testUser.getEmail().value());
             final var request = ConfirmEmailRequest.builder().token(tokenValue).build();
 
             ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -326,6 +436,15 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
     private void setupSuccessScenario() {
         WireMock.setScenarioState("MANAGER_AUTH_SCENARIO", "SUCCESS_STATE");
         WireMock.setScenarioState("MANAGER_NOTIFICATION_EMAIL_SCENARIO", "SUCCESS_STATE");
+    }
+
+    private List<String> sentVerificationTokens() {
+        return findAll(postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL))).stream()
+            .map(LoggedRequest::getBodyAsString)
+            .map(VERIFICATION_TOKEN_PATTERN::matcher)
+            .filter(Matcher::find)
+            .map(matcher -> matcher.group(1))
+            .toList();
     }
 
     private void waitUntilWireMockReceives(final int expectedCount) {
