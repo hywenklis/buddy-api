@@ -23,8 +23,8 @@ import com.buddy.api.integrations.IntegrationTestAbstract;
 import com.buddy.api.web.accounts.requests.ChangePasswordRequest;
 import com.buddy.api.web.accounts.requests.ResetPasswordRequest;
 import com.buddy.api.web.authentication.requests.AuthRequest;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -106,15 +106,15 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                 .email(testUser.account().getEmail().value())
                 .password(newPassword)
                 .build();
-            String loginBody = mockMvc.perform(post(AUTH_URL)
+            Cookie accessTokenCookie = mockMvc.perform(post(AUTH_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(loginRequest)))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
-                .getContentAsString();
-            JsonNode loginJson = objectMapper.readTree(loginBody);
-            String newAccessToken = loginJson.get("accessToken").asText();
+                .getCookie(ACCESS_TOKEN_NAME);
+            assertThat(accessTokenCookie).isNotNull();
+            String newAccessToken = accessTokenCookie.getValue();
 
             ChangePasswordRequest verifyTokenRequest = new ChangePasswordRequest(
                 "WrongCurrentPassword1!",

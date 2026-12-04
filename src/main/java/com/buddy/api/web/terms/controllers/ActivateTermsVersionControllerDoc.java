@@ -18,7 +18,10 @@ public interface ActivateTermsVersionControllerDoc {
             + "Only one version can be active at a time. "
             +
             "Only ADMIN users can perform this operation.",
-        security = @SecurityRequirement(name = "bearerAuth"))
+        security = {
+            @SecurityRequirement(name = "cookieAuth"),
+            @SecurityRequirement(name = "bearerAuth")
+        })
     @ApiResponses(value = {
         @ApiResponse(responseCode = "204",
             description = "Terms version activated successfully",
