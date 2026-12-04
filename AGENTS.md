@@ -15,7 +15,7 @@ Este repositório adota exclusivamente o **OpenSpec (`openspec/`)** como fluxo p
 2. **Propor** (`openspec propose`): criar `proposal.md`, delta `specs/`, `design.md` e `tasks.md` sob `openspec/changes/<nome-kebab-case>/` (sem editar código de produção nesta etapa).
 3. **Revisar**: validar o plano com o mantenedor antes de implementar.
 4. **Implementar** (`openspec apply`): executar as tasks em ordem, mantendo os checkboxes atualizados.
-5. **Validar Quality Gate**: rodar `./gradlew build` (testes, Checkstyle, SpotBugs e PMD devem passar com 0 falhas/warnings).
+5. **Validar Quality Gate**: rodar `./gradlew build` (ArchUnit, `OpenApiContractIntegrationTest`, testes unitários/integração, Checkstyle, `checkTestComments`, SpotBugs e PMD devem passar com 0 falhas/warnings). Se uma mudança de contrato HTTP for intencional, regenerar `docs/openapi/openapi.json` com `./gradlew test --tests "*OpenApiContractIntegrationTest" -Dopenapi.update=true` e revisar o diff no PR.
 6. **Arquivar** (`openspec archive`): sincronizar delta specs para `openspec/specs/`, rodar `openspec validate --specs --strict` e mover a change para `openspec/changes/archive/`.
 
 ## Setup Local para Contribuidores
@@ -28,10 +28,19 @@ openspec init --scope global --tools <sua-ferramenta>
 openspec update
 ```
 
-## Guardrails Inegociáveis do Projeto
+## Regras Semânticas e de Negócio (Não Cobertas por Linter)
 
-- **Arquitetura DDD**: bounded contexts em `com.buddy.api.domains.<context>`; nunca acessar repositories de outro domínio diretamente (use apenas interfaces de Service). Controllers ficam em `com.buddy.api.web.<resource>` sem lógica de negócio; integrações externas usam ACL em `com.buddy.api.integrations.clients`.
-- **DTOs & Validação**: DTOs são Java `record`s puros; conversões ficam em mappers MapStruct; validações de entrada ficam na borda com Bean Validation; enums usam parsing defensivo (`Locale.ROOT` + fallback `UNKNOWN`).
+- **Quality Gates Determinísticos**: fronteiras DDD (isolamento de repositories por contexto), isolamento da camada `web`, disciplina de Java `record` em `dtos`/`requests`/`responses`, proibição de comentários em `src/test/java` e snapshot OpenAPI são verificados automaticamente por `./gradlew build`; `openspec validate --specs --strict` e `oasdiff` rodam no CI.
+- **Responsabilidade de Serviços de Domínio**: implementações em `domains.<context>.services.impl` encapsulam suas próprias validações e exceções de domínio (ex.: `NotFoundException` dentro de `FindAccountImpl` e `FindShelterImpl`), nunca delegando essa checagem aos chamadores.
+- **Contratos & Validação**: controllers em `com.buddy.api.web.<resource>` mantêm lógica de negócio fora da camada HTTP; conversões Request/DTO/Entity ficam em mappers MapStruct; enums usam parsing defensivo (`Locale.ROOT` + fallback `UNKNOWN`).
 - **Segurança & Transações**: `TermsAcceptanceEntity` é recibo legal imutável (LGPD); eventos de segurança vão para `SecurityAuditEventEntity` com `IpAddressEncryptor`; efeitos colaterais pós-transação (Redis/auditoria/e-mail) usam `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`.
-- **Qualidade & Testes**: Checkstyle (`maxWarnings = 0`, 100 colunas, `final` nos parâmetros), SpotBugs (`Effort.MAX` + FindSecBugs) e PMD 7.22.0. Testes unitários em `units/` e testes de integração/API em `integrations/` estendendo `IntegrationTestAbstract`, usando AssertJ, `@DisplayName` e sem comentários no código de teste.
-- **Gitflow & PRs**: branches `feature/*` ou `fix/*` a partir de `develop`, escopo de um único concern coeso por PR e Conventional Commits.
+- **Testes & Gitflow**: usar AssertJ e `@DisplayName` em `units/` e `integrations/` (estendendo `IntegrationTestAbstract`); branches `feature/*` ou `fix/*` partem de `develop`, com 1 concern coeso por PR e Conventional Commits.
+
+## Ciclo de Retroalimentação Determinística
+
+Sempre que um agente ou revisão de PR expor um erro recorrente (2 ou mais ocorrências), **não adicione apenas mais prosa neste arquivo**. Converta a correção na camada determinística de maior alavanca:
+
+1. Desenho de API / fronteira estrutural no código;
+2. Regra de **ArchUnit**, **Checkstyle**, **PMD** ou check de contrato **OpenAPI** com mensagem de erro orientando o fix da causa raiz;
+3. Teste comportamental em `units/` ou `integrations/`;
+4. Apenas em último caso, regra concisa de prosa para critérios puramente semânticos.

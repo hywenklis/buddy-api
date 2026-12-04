@@ -1,11 +1,10 @@
 package com.buddy.api.domains.pet.services.impl;
 
-import com.buddy.api.commons.exceptions.NotFoundException;
 import com.buddy.api.domains.pet.dtos.PetDto;
 import com.buddy.api.domains.pet.mappers.PetDomainMapper;
 import com.buddy.api.domains.pet.repositories.PetRepository;
 import com.buddy.api.domains.pet.services.CreatePet;
-import com.buddy.api.domains.shelter.repositories.ShelterRepository;
+import com.buddy.api.domains.shelter.services.FindShelter;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,13 +17,12 @@ public class CreatePetImpl implements CreatePet {
 
     private final PetRepository petRepository;
     private final PetDomainMapper mapper;
-    private final ShelterRepository shelterRepository;
+    private final FindShelter findShelter;
 
     @Override
     @Transactional
     public void create(final PetDto petDto) {
-        final var shelter = shelterRepository.findById(petDto.shelterId())
-                .orElseThrow(() -> new NotFoundException("shelterId", "Shelter not found"));
+        final var shelter = findShelter.findById(petDto.shelterId());
 
         final var petEntity = mapper.mapToEntity(petDto);
         petEntity.setShelter(shelter);

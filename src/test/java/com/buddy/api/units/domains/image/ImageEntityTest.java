@@ -47,7 +47,6 @@ class ImageEntityTest extends UnitTestAbstract {
         @Test
         @DisplayName("Should throw DomainException when both profile and petV2 are null")
         void should_throw_domain_exception_when_both_are_null() {
-            // Arrange
             final var entity = ImageEntity.builder()
                 .profile(null)
                 .petV2(null)
@@ -56,7 +55,6 @@ class ImageEntityTest extends UnitTestAbstract {
                 .displayOrder(1)
                 .build();
 
-            // Act & Assert
             assertThatThrownBy(entity::validateXorConstraint)
                 .isInstanceOf(DomainException.class)
                 .hasMessage(XOR_MESSAGE)
@@ -67,7 +65,6 @@ class ImageEntityTest extends UnitTestAbstract {
         @Test
         @DisplayName("Should throw DomainException when both profile and petV2 are non-null")
         void should_throw_domain_exception_when_both_are_non_null() {
-            // Arrange
             final var entity = ImageEntity.builder()
                 .profile(buildProfile())
                 .petV2(buildPetV2())
@@ -76,7 +73,6 @@ class ImageEntityTest extends UnitTestAbstract {
                 .displayOrder(1)
                 .build();
 
-            // Act & Assert
             assertThatThrownBy(entity::validateXorConstraint)
                 .isInstanceOf(DomainException.class)
                 .hasMessage(XOR_MESSAGE)
@@ -92,7 +88,6 @@ class ImageEntityTest extends UnitTestAbstract {
         @Test
         @DisplayName("Should not throw exception when only profile is set")
         void should_not_throw_when_only_profile_is_set() {
-            // Arrange
             final var entity = ImageEntity.builder()
                 .profile(buildProfile())
                 .petV2(null)
@@ -101,7 +96,6 @@ class ImageEntityTest extends UnitTestAbstract {
                 .displayOrder(1)
                 .build();
 
-            // Act & Assert
             assertThatCode(entity::validateXorConstraint)
                 .doesNotThrowAnyException();
         }
@@ -109,7 +103,6 @@ class ImageEntityTest extends UnitTestAbstract {
         @Test
         @DisplayName("Should not throw exception when only petV2 is set")
         void should_not_throw_when_only_pet_v2_is_set() {
-            // Arrange
             final var entity = ImageEntity.builder()
                 .profile(null)
                 .petV2(buildPetV2())
@@ -118,7 +111,6 @@ class ImageEntityTest extends UnitTestAbstract {
                 .displayOrder(2)
                 .build();
 
-            // Act & Assert
             assertThatCode(entity::validateXorConstraint)
                 .doesNotThrowAnyException();
         }
