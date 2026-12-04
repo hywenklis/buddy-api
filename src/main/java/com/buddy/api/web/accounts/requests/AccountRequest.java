@@ -1,6 +1,7 @@
 package com.buddy.api.web.accounts.requests;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,6 +36,7 @@ public record AccountRequest(
 
     @Schema(description = "Account acceptance of the terms of user", example = "true")
     @NotNull(message = "Account terms of user consent information is mandatory")
+    @AssertTrue(message = "Account terms of user consent must be accepted")
     Boolean termsOfUserConsent
 ) {
 }
