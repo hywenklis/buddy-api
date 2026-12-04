@@ -73,3 +73,13 @@ O sistema SHALL expor `POST /v1/accounts/verifications/confirm` como endpoint p�
 
 - **WHEN** um cliente excede o limite de requisições da operação `verificationConfirm` em `POST /v1/accounts/verifications/confirm`
 - **THEN** o sistema SHALL rejeitar a chamada com `429 Too Many Requests`.
+
+### Requirement: Only the Most Recent Verification Link Is Valid
+
+O sistema SHALL manter no máximo um link de verificação válido por conta: o mais recente gerado no cadastro ou em `POST /v1/accounts/verifications/request`. Ao gerar um token, `TokenManager.generateAndStoreToken` SHALL registrar também o token atual da conta no cache `emailVerificationToken`, com o mesmo TTL, e `TokenManager.consumeToken` SHALL aceitar o token somente se ele ainda for o atual.
+
+#### Scenario: Reenvio invalida o link anterior
+
+- **WHEN** um novo e-mail de verificação é gerado para a conta e o cliente envia `POST /v1/accounts/verifications/confirm` com o `token` do link anterior
+- **THEN** o sistema SHALL retornar `404 Not Found` para o campo `token` com a mensagem `"Invalid or expired verification token."`
+- **AND** o `token` do link mais recente SHALL continuar válido para uma única confirmação.

@@ -2,6 +2,8 @@ package com.buddy.api.integrations.web.account.controller;
 
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectManyRequestFrom;
+import static com.buddy.api.customverifications.CustomErrorVerifications.expectNotFoundFrom;
+import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -14,11 +16,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.buddy.api.builders.account.AccountBuilder;
 import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.domains.account.entities.AccountEntity;
+import com.buddy.api.domains.valueobjects.EmailAddress;
 import com.buddy.api.integrations.IntegrationTestAbstract;
 import com.buddy.api.web.accounts.requests.ForgotPasswordRequest;
+import com.buddy.api.web.accounts.requests.ResetPasswordRequest;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -40,6 +49,8 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
 
 
     private static final String FORGOT_PASSWORD_URL = "/v1/accounts/password/forgot";
+    private static final String RESET_PASSWORD_URL = "/v1/accounts/password/reset";
+    private static final Pattern RESET_TOKEN_PATTERN = Pattern.compile("token=([0-9a-f-]{36})");
     private static final String PASSWORD_RECOVERY_OPERATION = "password-recovery";
     private static final String RATE_LIMIT_COUNT_KEY_PREFIX =
         "rate-limit:count:" + PASSWORD_RECOVERY_OPERATION + ":";
@@ -324,13 +335,14 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 newTokenKeys.removeAll(keysBeforeRequest);
             }
 
-            assertThat(newTokenKeys).hasSize(1);
+            assertThat(newTokenKeys).hasSize(2).contains(cacheName + "::email:" + testUserEmail);
 
-            final var tokenKey = newTokenKeys.iterator().next();
-            final var ttlSeconds = redisTemplate.getExpire(tokenKey);
+            newTokenKeys.forEach(tokenKey -> {
+                final var ttlSeconds = redisTemplate.getExpire(tokenKey);
 
-            assertThat(ttlSeconds).isNotNull();
-            assertThat(ttlSeconds).isPositive();
+                assertThat(ttlSeconds).isNotNull();
+                assertThat(ttlSeconds).isPositive();
+            });
         }
 
         @Test
@@ -355,6 +367,57 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 }
             }
         }
+
+        @Test
+        @DisplayName("Should reject the previous reset link after a new one is requested "
+            + "through the API")
+        void resetPassword_withPreviousLinkRequestedThroughApi_shouldReturnNotFound()
+            throws Exception {
+            setupSuccessScenario();
+
+            final var request = ForgotPasswordRequest.builder()
+                .email(testUserEmail)
+                .build();
+
+            mockMvc.perform(post(FORGOT_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+
+            waitUntilWireMockReceives(1);
+            final String previousToken = sentResetTokens().getFirst();
+
+            mockMvc.perform(post(FORGOT_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+
+            waitUntilWireMockReceives(2);
+            final String currentToken = sentResetTokens().stream()
+                .filter(token -> !token.equals(previousToken))
+                .findFirst()
+                .orElseThrow();
+            final String newPassword = RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!";
+
+            mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        new ResetPasswordRequest(currentToken, newPassword))))
+                .andExpect(status().isOk());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(new ResetPasswordRequest(
+                        previousToken,
+                        RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!"))))
+            ).forField("token", "Invalid or expired reset token");
+
+            final AccountEntity updatedAccount = accountRepository
+                .findByEmail(new EmailAddress(testUserEmail)).orElseThrow();
+            assertThat(passwordEncoder.matches(newPassword, updatedAccount.getPassword()))
+                .isTrue();
+        }
     }
 
     private void setupSuccessScenario() {
@@ -372,6 +435,15 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
             .untilAsserted(() ->
                 verify(expectedCount, postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL)))
             );
+    }
+
+    private List<String> sentResetTokens() {
+        return findAll(postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL))).stream()
+            .map(LoggedRequest::getBodyAsString)
+            .map(RESET_TOKEN_PATTERN::matcher)
+            .filter(Matcher::find)
+            .map(matcher -> matcher.group(1))
+            .toList();
     }
 
     private void clearRateLimitFor(final String email) {
