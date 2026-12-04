@@ -40,11 +40,9 @@ public class CookieInterceptorAdvice implements ResponseBodyAdvice<AuthResponse>
             && response instanceof ServletServerHttpResponse servletResponse
             && body != null) {
             log.debug("Intercepting AuthResponse to attach cookies if necessary");
-            cookieManager.handleCookies(
+            cookieManager.writeDeferredCookies(
                 servletRequest.getServletRequest(),
-                servletResponse.getServletResponse(),
-                body.accessToken(),
-                body.refreshToken()
+                servletResponse.getServletResponse()
             );
         }
         return body;

@@ -11,6 +11,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CookieManager {
 
+    private static final String PENDING_COOKIES_ATTRIBUTE =
+        CookieManager.class.getName() + ".PENDING_COOKIES";
+
     private final CookieFactory cookieFactory;
 
     public void handleCookies(
@@ -21,6 +24,24 @@ public class CookieManager {
     ) {
         log.info("Adding authentication cookies for client response");
         cookieFactory.addAuthCookies(response, accessToken, refreshToken);
+    }
+
+    public void deferCookies(
+        final HttpServletRequest request,
+        final String accessToken,
+        final String refreshToken
+    ) {
+        request.setAttribute(PENDING_COOKIES_ATTRIBUTE, new CookieData(accessToken, refreshToken));
+    }
+
+    public void writeDeferredCookies(
+        final HttpServletRequest request,
+        final HttpServletResponse response
+    ) {
+        if (request.getAttribute(PENDING_COOKIES_ATTRIBUTE) instanceof CookieData cookies) {
+            request.removeAttribute(PENDING_COOKIES_ATTRIBUTE);
+            handleCookies(request, response, cookies.accessToken(), cookies.refreshToken());
+        }
     }
 
     public void clearCookies(final HttpServletResponse response) {

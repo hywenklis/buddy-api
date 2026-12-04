@@ -8,6 +8,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.buddy.api.commons.configurations.cache.CacheInitializer;
@@ -15,6 +16,7 @@ import com.buddy.api.commons.configurations.cache.ForgotPasswordTokenManager;
 import com.buddy.api.commons.exceptions.CacheInitializationException;
 import com.buddy.api.units.UnitTestAbstract;
 import com.buddy.api.utils.RandomEmailUtils;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -29,10 +31,15 @@ import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisScriptingCommands;
 import org.springframework.data.redis.connection.RedisStringCommands;
+import org.springframework.data.redis.connection.ReturnType;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
+
+    private static final String DELETE_IF_CURRENT_SCRIPT =
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            + "return redis.call('del', KEYS[1]) else return 0 end";
 
     @Mock
     private CacheInitializer cacheInitializer;
@@ -88,6 +95,7 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
 
             assertThat(generatedToken).isNotNull();
             verify(forgotPasswordTokenCache, times(1)).put(generatedToken, userEmail);
+            verify(forgotPasswordTokenCache, times(1)).put("email:" + userEmail, generatedToken);
         }
 
         @Test
@@ -129,6 +137,15 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
         }
 
         @Test
+        @DisplayName("Should return null when getting email by token with the reserved prefix")
+        void should_return_null_when_getting_email_by_token_with_reserved_prefix() {
+            String email = forgotPasswordTokenManager.getEmailByToken("email:" + userEmail);
+
+            assertThat(email).isNull();
+            verifyNoInteractions(forgotPasswordTokenCache);
+        }
+
+        @Test
         @DisplayName("Should invalidate token from cache")
         void should_invalidate_token() {
             String token = "token-to-invalidate";
@@ -139,6 +156,23 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
         }
 
         @Test
+        @DisplayName("Should invalidate all tokens of an email by evicting its current token")
+        void should_invalidate_all_tokens_of_email() {
+            forgotPasswordTokenManager.invalidateAllTokens(userEmail);
+
+            verify(forgotPasswordTokenCache, times(1)).evict("email:" + userEmail);
+        }
+
+        @Test
+        @DisplayName("Should execute fallbackInvalidateAllTokens without throwing exception")
+        void should_execute_invalidate_all_tokens_fallback_gracefully() {
+            forgotPasswordTokenManager.fallbackInvalidateAllTokens(
+                userEmail, new RuntimeException("Redis connection error"));
+
+            verifyNoInteractions(forgotPasswordTokenCache);
+        }
+
+        @Test
         @DisplayName("Should consume token by returning email and invalidating it")
         void should_consume_token_and_return_email() {
             String token = "token-to-consume";
@@ -146,6 +180,7 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
             when(redisStringCommands.getDel(
                 ("forgotPasswordToken::" + token).getBytes()))
                 .thenReturn(serializedEmail);
+            stubCurrentTokenCheck(token, 1L);
 
             String email = forgotPasswordTokenManager.consumeToken(token);
 
@@ -154,6 +189,36 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
                 ("forgotPasswordToken::" + token).getBytes());
             verify(forgotPasswordTokenCache, times(0)).get(token);
             verify(forgotPasswordTokenCache, times(0)).evict(token);
+        }
+
+        @Test
+        @DisplayName("Should return null when consumed token is no longer the current one")
+        void should_return_null_when_consumed_token_is_not_current() {
+            String token = "token-replaced-by-newer";
+            byte[] serializedEmail = new StringRedisSerializer().serialize(userEmail);
+            when(redisStringCommands.getDel(
+                ("forgotPasswordToken::" + token).getBytes()))
+                .thenReturn(serializedEmail);
+            stubCurrentTokenCheck(token, 0L);
+
+            String email = forgotPasswordTokenManager.consumeToken(token);
+
+            assertThat(email).isNull();
+            verify(redisScriptingCommands, times(1)).eval(
+                eq(DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8)),
+                eq(ReturnType.INTEGER),
+                eq(1),
+                eq(("forgotPasswordToken::email:" + userEmail).getBytes()),
+                eq(token.getBytes()));
+        }
+
+        @Test
+        @DisplayName("Should return null for token with the reserved prefix without calling Redis")
+        void should_return_null_for_token_with_reserved_prefix() {
+            String email = forgotPasswordTokenManager.consumeToken("email:" + userEmail);
+
+            assertThat(email).isNull();
+            verifyNoInteractions(redisStringCommands, redisScriptingCommands);
         }
 
         @Test
@@ -192,6 +257,7 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
         @DisplayName("Should consume token through Lua fallback when GETDEL is unavailable")
         void should_consume_token_through_lua_fallback() {
             String token = "token-to-consume-with-fallback";
+            stubCurrentTokenCheck(token, 1L);
             byte[] serializedEmail = new StringRedisSerializer().serialize(userEmail);
             when(redisStringCommands.getDel(any())).thenThrow(new UnsupportedOperationException());
             when(redisConnection.scriptingCommands()).thenReturn(redisScriptingCommands);
@@ -228,6 +294,17 @@ class ForgotPasswordTokenManagerTest extends UnitTestAbstract {
             String email = forgotPasswordTokenManager.consumeToken(token);
 
             assertThat(email).isNull();
+        }
+
+        private void stubCurrentTokenCheck(final String token, final Long result) {
+            when(redisConnection.scriptingCommands()).thenReturn(redisScriptingCommands);
+            when(redisScriptingCommands.eval(
+                eq(DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8)),
+                eq(ReturnType.INTEGER),
+                eq(1),
+                eq(("forgotPasswordToken::email:" + userEmail).getBytes()),
+                eq(token.getBytes())))
+                .thenReturn(result);
         }
     }
 

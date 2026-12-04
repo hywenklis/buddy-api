@@ -24,6 +24,10 @@ public class TokenManager {
     private static final String GET_AND_DELETE_SCRIPT =
         "local value = redis.call('get', KEYS[1]); "
             + "if value then redis.call('del', KEYS[1]); end; return value";
+    private static final String DELETE_IF_CURRENT_SCRIPT =
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            + "return redis.call('del', KEYS[1]) else return 0 end";
+    private static final String CURRENT_TOKEN_KEY_PREFIX = "email:";
     private static final int TOKEN_PREFIX_PREVIEW_LENGTH = 8;
 
     private final CacheInitializer cacheInitializer;
@@ -38,11 +42,14 @@ public class TokenManager {
     public String generateAndStoreToken(final String userEmail) {
         String token = UUID.randomUUID().toString();
         verificationTokenCache.put(token, userEmail);
+        verificationTokenCache.put(currentTokenKey(userEmail), token);
         return token;
     }
 
     public String validateAndGetTokenEmail(final String token, final UUID accountId) {
-        String email = verificationTokenCache.get(token, String.class);
+        String email = token == null || token.startsWith(CURRENT_TOKEN_KEY_PREFIX)
+            ? null
+            : verificationTokenCache.get(token, String.class);
         if (email == null) {
             log.warn("Invalid or expired token for account={}. Token: {}",
                 accountId, tokenPreview(token));
@@ -65,6 +72,9 @@ public class TokenManager {
     }
 
     private String consumeFromStore(final String token) {
+        if (token == null || token.startsWith(CURRENT_TOKEN_KEY_PREFIX)) {
+            return null;
+        }
         if (verificationTokenCache instanceof RedisCache redisCache) {
             var cacheConfiguration = redisCache.getCacheConfiguration();
             byte[] key = serializeKey(cacheConfiguration, redisCache.getName(), token);
@@ -83,16 +93,47 @@ public class TokenManager {
                 }
             }
 
-            return deserializeValue(cacheConfiguration, value);
+            String email = deserializeValue(cacheConfiguration, value);
+            return email != null && releaseCurrentToken(redisCache, email, token) ? email : null;
         }
 
         synchronized (this) {
             String email = verificationTokenCache.get(token, String.class);
             if (email != null) {
                 verificationTokenCache.evict(token);
+                String currentTokenKey = currentTokenKey(email);
+                if (!token.equals(verificationTokenCache.get(currentTokenKey, String.class))) {
+                    return null;
+                }
+                verificationTokenCache.evict(currentTokenKey);
             }
             return email;
         }
+    }
+
+    private boolean releaseCurrentToken(
+        final RedisCache redisCache,
+        final String email,
+        final String token
+    ) {
+        var cacheConfiguration = redisCache.getCacheConfiguration();
+        byte[] key = serializeKey(cacheConfiguration, redisCache.getName(), currentTokenKey(email));
+        byte[] expectedToken = toBytes(cacheConfiguration.getValueSerializationPair().write(token));
+
+        try (RedisConnection connection = redisConnectionFactory.getConnection()) {
+            Long deleted = connection.scriptingCommands().eval(
+                DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8),
+                ReturnType.INTEGER,
+                1,
+                key,
+                expectedToken
+            );
+            return Long.valueOf(1L).equals(deleted);
+        }
+    }
+
+    private String currentTokenKey(final String email) {
+        return CURRENT_TOKEN_KEY_PREFIX + email;
     }
 
     private byte[] serializeKey(

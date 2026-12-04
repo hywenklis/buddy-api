@@ -151,6 +151,78 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
         }
 
         @Test
+        @DisplayName("Should reject the previous reset link after a new one is requested")
+        void should_reject_previous_token_after_new_one_is_used() throws Exception {
+            String previousToken = tokenManager.generateAndStoreToken(testUser.getEmail().value());
+            String currentToken = tokenManager.generateAndStoreToken(testUser.getEmail().value());
+            String otherPassword = RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!";
+
+            mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        new ResetPasswordRequest(currentToken, NEW_PASSWORD))))
+                .andExpect(status().isOk());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        new ResetPasswordRequest(previousToken, otherPassword))))
+            ).forField("token", "Invalid or expired reset token");
+
+            AccountEntity updatedAccount = accountRepository
+                .findById(testUser.getAccountId()).orElseThrow();
+            assertThat(passwordEncoder.matches(NEW_PASSWORD, updatedAccount.getPassword()))
+                .isTrue();
+        }
+
+        @Test
+        @DisplayName("Should keep the new reset link valid after the previous one is rejected")
+        void should_keep_current_token_valid_after_previous_one_is_rejected() throws Exception {
+            String previousToken = tokenManager.generateAndStoreToken(testUser.getEmail().value());
+            String currentToken = tokenManager.generateAndStoreToken(testUser.getEmail().value());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        new ResetPasswordRequest(previousToken, NEW_PASSWORD))))
+            ).forField("token", "Invalid or expired reset token");
+
+            mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        new ResetPasswordRequest(currentToken, NEW_PASSWORD))))
+                .andExpect(status().isOk());
+
+            AccountEntity updatedAccount = accountRepository
+                .findById(testUser.getAccountId()).orElseThrow();
+            assertThat(passwordEncoder.matches(NEW_PASSWORD, updatedAccount.getPassword()))
+                .isTrue();
+        }
+
+        @Test
+        @DisplayName("Should keep the current reset link valid when a token with the reserved "
+            + "prefix is sent")
+        void should_keep_current_token_valid_when_reserved_prefix_token_is_sent()
+            throws Exception {
+            String currentToken = tokenManager.generateAndStoreToken(testUser.getEmail().value());
+
+            expectNotFoundFrom(
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(new ResetPasswordRequest(
+                        "email:" + testUser.getEmail().value(), NEW_PASSWORD))))
+            ).forField("token", "Invalid or expired reset token");
+
+            mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                        new ResetPasswordRequest(currentToken, NEW_PASSWORD))))
+                .andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("Should allow only one concurrent request to consume a reset token")
         void should_allow_only_one_concurrent_token_consumer() throws Exception {
             String token = tokenManager.generateAndStoreToken(testUser.getEmail().value());
