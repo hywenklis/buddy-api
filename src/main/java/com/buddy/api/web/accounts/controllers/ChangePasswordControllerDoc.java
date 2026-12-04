@@ -19,7 +19,10 @@ public interface ChangePasswordControllerDoc {
         summary = "Change the password of the authenticated user",
         description = "Validates the current password, sets the new password, revokes all current "
             + "tokens, and triggers a notification email.",
-        security = @SecurityRequirement(name = "bearerAuth")
+        security = {
+            @SecurityRequirement(name = "cookieAuth"),
+            @SecurityRequirement(name = "bearerAuth")
+        }
     )
     @ApiResponses(value = {
         @ApiResponse(

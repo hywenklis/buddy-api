@@ -43,13 +43,10 @@ class UniqueValidatorTest extends UnitTestAbstract {
     @ParameterizedTest
     @MethodSource("provideNullOrEmptyValues")
     void isValid_ShouldReturnTrue_WhenValueIsNullOrEmpty(final String value) {
-        // When
         boolean result = uniqueValidator.isValid(value, context);
 
-        // Then
         assertThat(result).isTrue();
 
-        // Verify that repository methods are not called
         verifyNoInteractions(findShelter, findShelter);
     }
 
@@ -58,17 +55,13 @@ class UniqueValidatorTest extends UnitTestAbstract {
     @MethodSource("provideUniqueValues")
     void isValid_ShouldReturnTrue_WhenValueIsUnique(final UniqueType type,
                                                     final String uniqueValue) {
-        // Given
         when(uniqueAnnotation.value()).thenReturn(type);
 
-        // When
         uniqueValidator.initialize(uniqueAnnotation);
         boolean result = uniqueValidator.isValid(uniqueValue, context);
 
-        // Then
         assertThat(result).isTrue();
 
-        // Verify that the correct repository method is called
         verifyRepositoryMethodInvocation(type, uniqueValue, 1);
     }
 
@@ -77,23 +70,18 @@ class UniqueValidatorTest extends UnitTestAbstract {
     @MethodSource("provideNonUniqueValues")
     void isValid_ShouldReturnFalse_WhenValueIsNotUnique(final UniqueType type,
                                                         final String nonUniqueValue) {
-        // Given
         var cpf = ShelterDto.builder().cpfResponsible(nonUniqueValue).build();
         var email = ShelterDto.builder().email(nonUniqueValue).build();
 
         when(uniqueAnnotation.value()).thenReturn(type);
 
-        // Mock repository responses based on type
         mockRepositoryByType(type, nonUniqueValue, cpf, email);
 
-        // When
         uniqueValidator.initialize(uniqueAnnotation);
         boolean result = uniqueValidator.isValid(nonUniqueValue, context);
 
-        // Then
         assertThat(result).isFalse();
 
-        // Verify that the correct repository method is called
         verifyRepositoryMethodInvocation(type, nonUniqueValue, 1);
     }
 

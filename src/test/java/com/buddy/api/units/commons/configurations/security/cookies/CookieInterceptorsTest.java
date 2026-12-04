@@ -82,14 +82,14 @@ class CookieInterceptorsTest extends UnitTestAbstract {
         MethodParameter parameter = new MethodParameter(method, -1);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        AuthResponse body = new AuthResponse(java.util.List.of(), ACCESS_TOKEN, REFRESH_TOKEN);
+        AuthResponse body = new AuthResponse(java.util.List.of());
 
         AuthResponse result = cookieInterceptorAdvice.beforeBodyWrite(body, parameter,
             MediaType.APPLICATION_JSON, StringHttpMessageConverter.class,
             new ServletServerHttpRequest(request), new ServletServerHttpResponse(response));
 
         assertThat(result).isSameAs(body);
-        verify(cookieManager).handleCookies(request, response, ACCESS_TOKEN, REFRESH_TOKEN);
+        verify(cookieManager).writeDeferredCookies(request, response);
     }
 
     @Test
@@ -97,7 +97,7 @@ class CookieInterceptorsTest extends UnitTestAbstract {
     void should_return_body_for_non_servlet_response() throws Exception {
         Method method = Fixture.class.getDeclaredMethod("response");
         MethodParameter parameter = new MethodParameter(method, -1);
-        AuthResponse body = new AuthResponse(java.util.List.of(), ACCESS_TOKEN, REFRESH_TOKEN);
+        AuthResponse body = new AuthResponse(java.util.List.of());
 
         AuthResponse result = cookieInterceptorAdvice.beforeBodyWrite(body, parameter,
             MediaType.APPLICATION_JSON, StringHttpMessageConverter.class,

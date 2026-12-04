@@ -58,6 +58,7 @@ O sistema SHALL executar exclusivamente após o commit da transação (`Transact
 
 - **WHEN** a transação de alteração de senha é confirmada com sucesso e `ChangePasswordServiceImpl.handlePasswordChanged` processa `PasswordChangedEvent`
 - **THEN** o sistema SHALL revogar todos os tokens anteriores do usuário via `TokenBlocklistService.revokeAllUserTokens` (tornando inválido inclusive o JWT da requisição atual)
+- **AND** logo em seguida o sistema SHALL invalidar o link de redefinição de senha pendente da conta via `ForgotPasswordTokenManager.invalidateAllTokens`
 - **AND** o sistema SHALL persistir um registro `SecurityEventType.PASSWORD_CHANGED` na tabela `security_audit_event` via `SecurityAuditService` em nova transação (`Propagation.REQUIRES_NEW`) com endereço IP criptografado por `IpAddressEncryptor`, sem alterar `TermsAcceptanceEntity`
 - **AND** o sistema SHALL enfileirar a notificação por e-mail ao usuário via `EmailSender.dispatchPasswordChangedNotification`.
 
@@ -69,3 +70,10 @@ O sistema SHALL proteger `PATCH /v1/accounts/password` com `@RateLimited(useIp =
 
 - **WHEN** o usuário autenticado ou IP excede o limite de requisições da operação `password-change`
 - **THEN** o sistema SHALL rejeitar a chamada com `429 Too Many Requests`.
+
+#### Scenario: Falha do Redis ao invalidar o link de redefinição
+
+- **WHEN** `ForgotPasswordTokenManager.invalidateAllTokens` falha por indisponibilidade do Redis durante `handlePasswordChanged`
+- **THEN** o sistema SHALL repetir a chamada com `@Retry` (instância `tokenBlocklist`) e, esgotadas as tentativas, registrar o erro em log no fallback `fallbackInvalidateAllTokens`
+- **AND** o listener SHALL continuar e persistir o evento `SecurityEventType.PASSWORD_CHANGED` e enfileirar a notificação por e-mail
+- **AND** nesse caso o link de redefinição emitido antes da alteração continua válido até o fim do seu TTL de 15 minutos.
