@@ -5,7 +5,7 @@ enable_free_tier: true
 reviews:
   profile: chill
   request_changes_workflow: true
-  high_level_summary: true
+  high_level_summary: false
   high_level_summary_placeholder: '@coderabbitai summary'
   high_level_summary_in_walkthrough: false
   auto_title_placeholder: '@coderabbitai'
@@ -13,21 +13,23 @@ reviews:
   review_status: true
   commit_status: true
   fail_commit_status: false
-  collapse_walkthrough: false
-  changed_files_summary: true
-  sequence_diagrams: true
-  estimate_code_review_effort: true
-  assess_linked_issues: true
-  related_issues: true
-  related_prs: true
-  suggested_labels: true
+  collapse_walkthrough: true
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
   labeling_instructions: []
   auto_apply_labels: false
-  suggested_reviewers: true
+  suggested_reviewers: false
   auto_assign_reviewers: false
-  in_progress_fortune: true
-  poem: true
-  path_filters: []
+  in_progress_fortune: false
+  poem: false
+  path_filters:
+    - '!docs/openapi/openapi.json'
+    - '!openspec/changes/archive/**'
   path_instructions: []
   abort_on_close: true
   disable_cache: false
@@ -41,12 +43,12 @@ reviews:
     ignore_usernames: []
   finishing_touches:
     docstrings:
-      enabled: true
+      enabled: false
     unit_tests:
-      enabled: true
+      enabled: false
   pre_merge_checks:
     docstrings:
-      mode: warning
+      mode: off
       threshold: 80
     title:
       mode: warning
@@ -149,7 +151,7 @@ reviews:
     osvScanner:
       enabled: true
 chat:
-  art: true
+  art: false
   auto_reply: true
   integrations:
     jira:
@@ -162,7 +164,8 @@ knowledge_base:
     enabled: true
   code_guidelines:
     enabled: true
-    filePatterns: []
+    filePatterns:
+      - 'AGENTS.md'
   learnings:
     scope: auto
   issues:
@@ -185,4 +188,4 @@ code_generation:
   unit_tests:
     path_instructions: []
 summaries:
-  enabled: true
+  enabled: false
