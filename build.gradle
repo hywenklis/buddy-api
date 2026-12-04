@@ -143,6 +143,9 @@ springBoot {
 tasks.named('test', Test) {
     useJUnitPlatform()
     systemProperty 'openapi.update', System.getProperty('openapi.update', 'false')
+    inputs.file(layout.projectDirectory.file('docs/openapi/openapi.json'))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .optional()
     finalizedBy("jacocoTestReport")
 }
 

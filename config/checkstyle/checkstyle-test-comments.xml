@@ -8,9 +8,12 @@
     <property name="severity" value="warning"/>
     <property name="fileExtensions" value="java"/>
 
-    <module name="RegexpSingleline">
-        <property name="format" value="^\s*(//|/\*)"/>
-        <property name="message"
-                  value="Comentarios sao proibidos em src/test/java; use @DisplayName e metodos auxiliares autodescritivos."/>
+    <module name="TreeWalker">
+        <module name="CommentsIndentation"/>
+        <module name="MatchXpath">
+            <property name="query" value="//SINGLE_LINE_COMMENT | //BLOCK_COMMENT_BEGIN"/>
+            <message key="matchxpath.match"
+                     value="Comentarios sao proibidos em src/test/java; use @DisplayName e metodos auxiliares autodescritivos."/>
+        </module>
     </module>
 </module>

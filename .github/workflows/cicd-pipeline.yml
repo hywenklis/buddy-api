@@ -82,6 +82,7 @@ jobs:
         with:
           base: 'build/openapi-base.json'
           revision: 'docs/openapi/openapi.json'
+          config: '.oasdiff.yaml'
           fail-on: 'ERR'
           review: 'false'
 

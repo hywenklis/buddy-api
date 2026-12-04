@@ -20,13 +20,7 @@ class DddBoundariesArchTest {
 
     @ArchTest
     void boundedContextsMustNotAccessOtherDomainRepositories(final JavaClasses importedClasses) {
-        final Set<String> contexts = importedClasses.stream()
-            .map(JavaClass::getPackageName)
-            .filter(pkg -> pkg.startsWith(DOMAINS_PREFIX))
-            .map(pkg -> pkg.substring(DOMAINS_PREFIX.length()).split("\\.")[0])
-            .collect(Collectors.toSet());
-
-        for (final String context : contexts) {
+        for (final String context : extractBoundedContexts(importedClasses)) {
             noClasses()
                 .that().resideOutsideOfPackage("..domains." + context + "..")
                 .should().dependOnClassesThat()
@@ -40,5 +34,33 @@ class DddBoundariesArchTest {
                     + ".services.")
                 .check(importedClasses);
         }
+    }
+
+    @ArchTest
+    void boundedContextsMustNotAccessOtherDomainServiceImplementations(
+        final JavaClasses importedClasses
+    ) {
+        for (final String context : extractBoundedContexts(importedClasses)) {
+            noClasses()
+                .that().resideOutsideOfPackage("..domains." + context + "..")
+                .should().dependOnClassesThat()
+                .resideInAPackage("..domains." + context + "..services..impl..")
+                .allowEmptyShould(true)
+                .because("Bounded contexts e camadas externas nao podem depender diretamente de "
+                    + "implementacoes de servico de '"
+                    + context
+                    + "'; dependa apenas da interface publica em com.buddy.api.domains."
+                    + context
+                    + ".services.")
+                .check(importedClasses);
+        }
+    }
+
+    private Set<String> extractBoundedContexts(final JavaClasses importedClasses) {
+        return importedClasses.stream()
+            .map(JavaClass::getPackageName)
+            .filter(pkg -> pkg.startsWith(DOMAINS_PREFIX))
+            .map(pkg -> pkg.substring(DOMAINS_PREFIX.length()).split("\\.")[0])
+            .collect(Collectors.toSet());
     }
 }

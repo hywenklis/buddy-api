@@ -72,17 +72,11 @@
       },
       "AuthResponse" : {
         "properties" : {
-          "accessToken" : {
-            "type" : "string"
-          },
           "profiles" : {
             "items" : {
               "$ref" : "#/components/schemas/ProfileResponse"
             },
             "type" : "array"
-          },
-          "refreshToken" : {
-            "type" : "string"
           }
         },
         "type" : "object"
@@ -1059,6 +1053,12 @@
         "name" : "bearerAuth",
         "scheme" : "bearer",
         "type" : "http"
+      },
+      "cookieAuth" : {
+        "description" : "HttpOnly access_token cookie set by POST /v1/auth/login and POST /v1/auth/refresh. The browser sends it automatically.",
+        "in" : "cookie",
+        "name" : "access_token",
+        "type" : "apiKey"
       }
     }
   },
@@ -1122,6 +1122,9 @@
           }
         },
         "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
           {
             "bearerAuth" : [ ]
           }
@@ -1359,7 +1362,7 @@
     },
     "/v1/auth/login" : {
       "post" : {
-        "description" : "Authenticates a user with email and password, returning access and refresh tokens in cookies and response body.",
+        "description" : "Authenticates a user with email and password. The access and refresh tokens are sent only in HttpOnly cookies (access_token and refresh_token). The response body carries only the profiles.",
         "operationId" : "authenticate",
         "requestBody" : {
           "content" : {
@@ -1380,7 +1383,7 @@
                 }
               }
             },
-            "description" : "User authenticated successfully"
+            "description" : "User authenticated successfully. Tokens are set in the access_token and refresh_token cookies."
           },
           "400" : {
             "content" : {
@@ -1411,7 +1414,7 @@
     },
     "/v1/auth/logout" : {
       "post" : {
-        "description" : "Invalidates the current session by revoking both access and refresh tokens in the Redis blocklist and clearing HTTP authentication cookies. The client (Web or Mobile) MUST purge any stored tokens from local storage (localStorage, sessionStorage, SecureStore) upon receiving 204 No Content.",
+        "description" : "Invalidates the current session by revoking both access and refresh tokens in the Redis blocklist and clearing the access_token and refresh_token cookies.",
         "operationId" : "logout",
         "responses" : {
           "204" : {
@@ -1436,18 +1439,11 @@
     },
     "/v1/auth/refresh" : {
       "post" : {
-        "description" : "Refreshes the access token using a valid refresh token provided in a cookie.",
+        "description" : "Refreshes the session using a valid refresh token provided in a cookie. The new access and refresh tokens are sent only in HttpOnly cookies, and the response has no body.",
         "operationId" : "refreshToken",
         "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AuthResponse"
-                }
-              }
-            },
-            "description" : "Token refreshed successfully"
+          "204" : {
+            "description" : "Token refreshed successfully. New tokens are set in the access_token and refresh_token cookies."
           },
           "401" : {
             "content" : {
@@ -1704,6 +1700,9 @@
         },
         "security" : [
           {
+            "cookieAuth" : [ ]
+          },
+          {
             "bearerAuth" : [ ]
           }
         ],
@@ -1784,6 +1783,9 @@
           }
         },
         "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
           {
             "bearerAuth" : [ ]
           }
@@ -2072,6 +2074,9 @@
     }
   },
   "security" : [
+    {
+      "cookieAuth" : [ ]
+    },
     {
       "bearerAuth" : [ ]
     }
