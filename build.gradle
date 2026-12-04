@@ -54,6 +54,7 @@ ext {
     findsecbugsVersion = "1.14.0"
     testcontainersVersion = "1.21.4"
     resilience4jVersion = "2.3.0"
+    archunitVersion = "1.5.1"
 }
 
 dependencies {
@@ -112,6 +113,7 @@ dependencies {
     testImplementation "org.springframework.boot:spring-boot-testcontainers"
     testImplementation "org.testcontainers:junit-jupiter:${testcontainersVersion}"
     testImplementation "org.testcontainers:postgresql:${testcontainersVersion}"
+    testImplementation "com.tngtech.archunit:archunit-junit5:${archunitVersion}"
 }
 
 dependencyManagement {
@@ -140,6 +142,7 @@ springBoot {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+    systemProperty 'openapi.update', System.getProperty('openapi.update', 'false')
     finalizedBy("jacocoTestReport")
 }
 
@@ -172,6 +175,23 @@ tasks.named('checkstyleMain').configure {
 
 tasks.named('checkstyleTest').configure {
     dependsOn tasks.named('compileTestJava')
+}
+
+tasks.register('checkTestComments', Checkstyle) {
+    group = 'verification'
+    description = 'Prohibits line and block comments in test Java sources.'
+    source = sourceSets.test.java
+    classpath = files()
+    checkstyleClasspath = configurations.checkstyle
+    configFile = file("${rootProject.projectDir}/config/checkstyle/checkstyle-test-comments.xml")
+    maxWarnings = 0
+    ignoreFailures = false
+    showViolations = true
+    dependsOn tasks.named('compileTestJava')
+}
+
+tasks.named('check').configure {
+    dependsOn tasks.named('checkTestComments')
 }
 
 tasks.withType(SpotBugsTask).configureEach {

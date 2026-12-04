@@ -24,7 +24,6 @@ class ShelterMemberEntityTest extends IntegrationTestAbstract {
         @Test
         @DisplayName("Should persist and retrieve a member with entry_date correctly")
         void should_persist_member_with_entry_date() {
-            // Arrange
             final var memberProfile = profileRepository.save(
                 profileComponent.validProfileEntity().build()
             );
@@ -40,11 +39,9 @@ class ShelterMemberEntityTest extends IntegrationTestAbstract {
                 .entryDate(entryDate)
                 .build();
 
-            // Act
             final var saved = shelterMemberRepository.save(entity);
             final var found = shelterMemberRepository.findById(saved.getMemberId());
 
-            // Assert
             assertThat(found).isPresent();
             final var member = found.get();
             assertThat(member.getMemberId()).isNotNull();
@@ -62,7 +59,6 @@ class ShelterMemberEntityTest extends IntegrationTestAbstract {
         @Test
         @DisplayName("Should persist and retrieve a member without entry_date correctly")
         void should_persist_member_without_entry_date() {
-            // Arrange
             final var memberProfile = profileRepository.save(
                 profileComponent.validProfileEntity().build()
             );
@@ -77,11 +73,9 @@ class ShelterMemberEntityTest extends IntegrationTestAbstract {
                 .entryDate(null)
                 .build();
 
-            // Act
             final var saved = shelterMemberRepository.save(entity);
             final var found = shelterMemberRepository.findById(saved.getMemberId());
 
-            // Assert
             assertThat(found).isPresent();
             final var member = found.get();
             assertThat(member.getMemberId()).isNotNull();

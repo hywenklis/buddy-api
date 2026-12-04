@@ -54,6 +54,37 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
 
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Validate OpenSpec specifications
+        run: npx --yes @fission-ai/openspec@2.1.1 validate --specs --strict
+
+      - name: Check OpenAPI base snapshot
+        id: check_base_openapi
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git cat-file -e "origin/${BASE_REF}:docs/openapi/openapi.json" 2>/dev/null; then
+            mkdir -p build
+            git show "origin/${BASE_REF}:docs/openapi/openapi.json" > build/openapi-base.json
+            echo "has_base_snapshot=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Snapshot base docs/openapi/openapi.json ausente em origin/${BASE_REF}; ignorando comparacao de breaking changes nesta PR inicial."
+            echo "has_base_snapshot=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check OpenAPI breaking changes
+        if: steps.check_base_openapi.outputs.has_base_snapshot == 'true'
+        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        with:
+          base: 'build/openapi-base.json'
+          revision: 'docs/openapi/openapi.json'
+          fail-on: 'ERR'
+          review: 'false'
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
 
