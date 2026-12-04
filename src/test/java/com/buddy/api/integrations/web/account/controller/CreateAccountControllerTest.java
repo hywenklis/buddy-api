@@ -147,6 +147,20 @@ class CreateAccountControllerTest extends IntegrationTestAbstract {
     }
 
     @Test
+    @DisplayName("Should not register account if terms of user consent is false")
+    void should_not_register_account_if_terms_of_user_consent_is_false() throws Exception {
+        var request = validAccountRequest().termsOfUserConsent(false).build();
+
+        expectBadRequestFrom(performCreateAccountRequest(request))
+            .forField(
+                "termsOfUserConsent",
+                "Account terms of user consent must be accepted"
+            );
+        assertThat(accountRepository.findByEmail(new EmailAddress(request.email())))
+            .isEmpty();
+    }
+
+    @Test
     @DisplayName("Should not register account if phone number is not a numeric string")
     void should_not_register_account_if_phone_number_is_not_numeric_string() throws Exception {
         var request = validAccountRequest().phoneNumber("99.123467").build();

@@ -77,6 +77,7 @@ class ResetPasswordServiceImplTest extends UnitTestAbstract {
         resetPasswordService.handlePasswordReset(event);
 
         verify(blocklistService, times(1)).revokeAllUserTokens(email);
+        verify(tokenManager, times(1)).invalidateAllTokens(email);
     }
 
     @Test

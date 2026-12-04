@@ -49,6 +49,7 @@ public class ResetPasswordServiceImpl implements ResetPasswordService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handlePasswordReset(final PasswordResetEvent event) {
         blocklistService.revokeAllUserTokens(event.email());
+        tokenManager.invalidateAllTokens(event.email());
         log.info("Password successfully reset and all previous tokens revoked");
     }
 
