@@ -1,8 +1,10 @@
 package com.buddy.api.web.authentication.mappers;
 
 import com.buddy.api.domains.authentication.dtos.AuthDto;
+import com.buddy.api.domains.authentication.dtos.CurrentAccountDto;
 import com.buddy.api.web.authentication.requests.AuthRequest;
 import com.buddy.api.web.authentication.responses.AuthResponse;
+import com.buddy.api.web.authentication.responses.CurrentAccountResponse;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -14,4 +16,6 @@ public interface AuthenticationMapper {
     AuthDto toAuthDto(AuthRequest request);
 
     AuthResponse toAuthResponse(AuthDto authDto);
+
+    CurrentAccountResponse toCurrentAccountResponse(CurrentAccountDto currentAccountDto);
 }
