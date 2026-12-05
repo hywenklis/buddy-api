@@ -39,4 +39,4 @@ O sistema SHALL responder `GET /v1/auth/me` com a conta identificada pelo access
 
 - **WHEN** a conta da sessão está bloqueada ou apagada
 - **THEN** o sistema SHALL lançar `AccountUnavailableException` retornando `403 Forbidden` no campo `credentials` com a mensagem `"Account is not available"`
-- **AND** o sistema SHALL NOT consultar os perfis da conta.
+- **AND** o `CurrentAccountService` SHALL NOT consultar os perfis da conta.
