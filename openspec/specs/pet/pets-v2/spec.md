@@ -169,7 +169,7 @@ O sistema SHALL proteger os endpoints mutantes `POST /v2/pets/register` e `PUT /
 #### Scenario: Limite de cadastro de um abrigo não afeta outro abrigo
 
 - **WHEN** um abrigo autenticado excede o limite da operação `createPetV2` em `POST /v2/pets/register`
-- **THEN** o sistema SHALL continuar aceitando o cadastro de pets de outro abrigo autenticado com `201 Created`.
+- **THEN** o sistema SHALL continuar aceitando com `201 Created` o cadastro de pets de um abrigo autenticado de outra conta, porque a chave do limite é a conta.
 
 #### Scenario: Excesso de requisições na atualização de pet V2
 
