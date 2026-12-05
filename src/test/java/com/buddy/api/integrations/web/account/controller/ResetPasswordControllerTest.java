@@ -120,8 +120,7 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
 
             for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
                 mockMvc.perform(post(RESET_PASSWORD_URL)
-                        .cookie(new Cookie(REFRESH_TOKEN_NAME,
-                            jwtUtil.generateRefreshToken(testUser.getEmail().value())))
+                        .cookie(sessionCookies(testUser))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                     .andExpect(status().isNotFound());
@@ -129,8 +128,7 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
 
             expectManyRequestFrom(
                 mockMvc.perform(post(RESET_PASSWORD_URL)
-                    .cookie(new Cookie(REFRESH_TOKEN_NAME,
-                        jwtUtil.generateRefreshToken(otherUser.getEmail().value())))
+                    .cookie(sessionCookies(otherUser))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(body))
             ).forField("rateLimit",
@@ -280,6 +278,14 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
         }
 
 
+
+        private Cookie[] sessionCookies(final AccountEntity account) {
+            final String email = account.getEmail().value();
+            return new Cookie[] {
+                new Cookie(ACCESS_TOKEN_NAME, jwtUtil.generateAccessToken(email, List.of())),
+                new Cookie(REFRESH_TOKEN_NAME, jwtUtil.generateRefreshToken(email))
+            };
+        }
 
         private Future<Integer> submitResetRequest(
             final ExecutorService executor,
