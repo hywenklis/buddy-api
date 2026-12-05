@@ -22,11 +22,10 @@ import com.buddy.api.domains.pet.entities.PetEntity;
 import com.buddy.api.domains.pet.mappers.PetDomainMapper;
 import com.buddy.api.domains.pet.repositories.PetRepository;
 import com.buddy.api.domains.pet.services.impl.CreatePetImpl;
-import com.buddy.api.domains.shelter.repositories.ShelterRepository;
+import com.buddy.api.domains.shelter.services.FindShelter;
 import com.buddy.api.units.UnitTestAbstract;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +39,7 @@ class CreatePetTest extends UnitTestAbstract {
     private PetRepository petRepository;
 
     @Mock
-    private ShelterRepository shelterRepository;
+    private FindShelter findShelter;
 
     @Mock
     private PetDomainMapper mapper;
@@ -51,8 +50,6 @@ class CreatePetTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should return success when registering a pet")
     void save_pet_success() {
-
-        // Given
         final var shelterDto = createShelterDto();
         final var shelterEntity = createShelterEntity(shelterDto);
 
@@ -66,15 +63,12 @@ class CreatePetTest extends UnitTestAbstract {
 
         petEntity.setImages(List.of(petImageEntity));
 
-        // Mock
         when(mapper.mapToEntity(petDto)).thenReturn(petEntity);
-        when(shelterRepository.findById(petDto.shelterId())).thenReturn(Optional.of(shelterEntity));
+        when(findShelter.findById(petDto.shelterId())).thenReturn(shelterEntity);
         when(petRepository.save(petEntity)).thenReturn(petEntity);
 
-        // When
         createPet.create(petDto);
 
-        // Then
         ArgumentCaptor<PetEntity> petEntityCaptor = forClass(PetEntity.class);
         verify(petRepository, times(1)).save(petEntityCaptor.capture());
 
@@ -96,13 +90,11 @@ class CreatePetTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should throw NotFoundException when shelter is not found")
     void save_pet_shelter_not_found() {
-        // Given
         final var petDto = createPetDto(UUID.randomUUID());
 
-        // Mock
-        when(shelterRepository.findById(petDto.shelterId())).thenReturn(Optional.empty());
+        when(findShelter.findById(petDto.shelterId()))
+                .thenThrow(new NotFoundException("shelterId", "Shelter not found"));
 
-        // When / Then
         assertThatThrownBy(() -> createPet.create(petDto))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Shelter not found");
@@ -113,23 +105,18 @@ class CreatePetTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should return success when registering a pet with no images")
     void save_pet_success_no_images() {
-
-        // Given
         final var shelterDto = createShelterDto();
         final var shelterEntity = createShelterEntity(shelterDto);
         shelterEntity.setPets(new ArrayList<>());
         final var petDto = createPetDtoWithoutImages(shelterEntity.getId());
         final var petEntity = createPetEntityWithoutImages(petDto, shelterEntity);
 
-        // Mock
         when(mapper.mapToEntity(petDto)).thenReturn(petEntity);
-        when(shelterRepository.findById(petDto.shelterId())).thenReturn(Optional.of(shelterEntity));
+        when(findShelter.findById(petDto.shelterId())).thenReturn(shelterEntity);
         when(petRepository.save(petEntity)).thenReturn(petEntity);
 
-        // When
         createPet.create(petDto);
 
-        // Then
         ArgumentCaptor<PetEntity> petEntityCaptor = forClass(PetEntity.class);
         verify(petRepository, times(1)).save(petEntityCaptor.capture());
 
@@ -150,8 +137,6 @@ class CreatePetTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should return success when registering a pet with images")
     void save_pet_success_with_images() {
-
-        // Given
         final var shelterDto = createShelterDto();
         final var shelterEntity = createShelterEntity(shelterDto);
         shelterEntity.setPets(new ArrayList<>());
@@ -168,15 +153,12 @@ class CreatePetTest extends UnitTestAbstract {
 
         petEntity.setImages(List.of(petImageEntity1, petImageEntity2));
 
-        // Mock
         when(mapper.mapToEntity(petDto)).thenReturn(petEntity);
-        when(shelterRepository.findById(petDto.shelterId())).thenReturn(Optional.of(shelterEntity));
+        when(findShelter.findById(petDto.shelterId())).thenReturn(shelterEntity);
         when(petRepository.save(petEntity)).thenReturn(petEntity);
 
-        // When
         createPet.create(petDto);
 
-        // Then
         ArgumentCaptor<PetEntity> petEntityCaptor = forClass(PetEntity.class);
         verify(petRepository, times(1)).save(petEntityCaptor.capture());
 
@@ -198,8 +180,6 @@ class CreatePetTest extends UnitTestAbstract {
     @DisplayName("Should return success when "
             + "registering multiple pets to the same shelter")
     void save_multiple_pets_success() {
-
-        // Given
         final var shelterDto = createShelterDto();
         final var shelterEntity = createShelterEntity(shelterDto);
         shelterEntity.setPets(new ArrayList<>());
@@ -208,19 +188,16 @@ class CreatePetTest extends UnitTestAbstract {
         final var petEntity1 = createPetEntityWithoutImages(petDto1, shelterEntity);
         final var petEntity2 = createPetEntityWithoutImages(petDto2, shelterEntity);
 
-        // Mock
         when(mapper.mapToEntity(petDto1)).thenReturn(petEntity1);
         when(mapper.mapToEntity(petDto2)).thenReturn(petEntity2);
-        when(shelterRepository.findById(petDto1.shelterId()))
-                .thenReturn(Optional.of(shelterEntity));
+        when(findShelter.findById(petDto1.shelterId()))
+                .thenReturn(shelterEntity);
         when(petRepository.save(petEntity1)).thenReturn(petEntity1);
         when(petRepository.save(petEntity2)).thenReturn(petEntity2);
 
-        // When
         createPet.create(petDto1);
         createPet.create(petDto2);
 
-        // Then
         ArgumentCaptor<PetEntity> petEntityCaptor = forClass(PetEntity.class);
         verify(petRepository, times(2)).save(petEntityCaptor.capture());
 

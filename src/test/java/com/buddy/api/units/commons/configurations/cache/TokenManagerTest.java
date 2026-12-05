@@ -6,8 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.buddy.api.commons.configurations.cache.CacheInitializer;
@@ -16,6 +18,7 @@ import com.buddy.api.commons.exceptions.CacheInitializationException;
 import com.buddy.api.commons.exceptions.NotFoundException;
 import com.buddy.api.units.UnitTestAbstract;
 import com.buddy.api.utils.RandomEmailUtils;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +39,10 @@ import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 class TokenManagerTest extends UnitTestAbstract {
+
+    private static final String DELETE_IF_CURRENT_SCRIPT =
+        "if redis.call('get', KEYS[1]) == ARGV[1] then "
+            + "return redis.call('del', KEYS[1]) else return 0 end";
 
     @Mock
     private CacheInitializer cacheInitializer;
@@ -76,6 +83,7 @@ class TokenManagerTest extends UnitTestAbstract {
 
             assertThat(generatedToken).isNotNull();
             verify(verificationTokenCache, times(1)).put(generatedToken, userEmail);
+            verify(verificationTokenCache, times(1)).put("email:" + userEmail, generatedToken);
         }
 
         @Test
@@ -102,6 +110,17 @@ class TokenManagerTest extends UnitTestAbstract {
         }
 
         @Test
+        @DisplayName("Should throw NotFoundException when validating token with reserved prefix")
+        void should_throw_not_found_when_validating_token_with_reserved_prefix() {
+            assertThatThrownBy(() -> tokenManager.validateAndGetTokenEmail(
+                "email:" + userEmail, accountId))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Invalid or expired verification token");
+
+            verifyNoInteractions(verificationTokenCache);
+        }
+
+        @Test
         @DisplayName("Should evict token")
         void should_evict_token() {
             doNothing().when(verificationTokenCache).evict(token);
@@ -115,12 +134,52 @@ class TokenManagerTest extends UnitTestAbstract {
         @DisplayName("Should consume token from generic cache and evict it")
         void should_consume_token_from_generic_cache() {
             when(verificationTokenCache.get(token, String.class)).thenReturn(userEmail);
+            when(verificationTokenCache.get("email:" + userEmail, String.class)).thenReturn(token);
 
             String email = tokenManager.consumeToken(token);
 
             assertThat(email).isEqualTo(userEmail);
             verify(verificationTokenCache, times(1)).get(token, String.class);
             verify(verificationTokenCache, times(1)).evict(token);
+            verify(verificationTokenCache, times(1)).evict("email:" + userEmail);
+        }
+
+        @Test
+        @DisplayName("Should reject token from generic cache when a newer token was issued")
+        void should_reject_token_from_generic_cache_when_newer_token_was_issued() {
+            when(verificationTokenCache.get(token, String.class)).thenReturn(userEmail);
+            when(verificationTokenCache.get("email:" + userEmail, String.class))
+                .thenReturn(UUID.randomUUID().toString());
+
+            assertThatThrownBy(() -> tokenManager.consumeToken(token))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Invalid or expired verification token");
+
+            verify(verificationTokenCache, times(1)).evict(token);
+            verify(verificationTokenCache, never()).evict("email:" + userEmail);
+        }
+
+        @Test
+        @DisplayName("Should reject token from generic cache when no current token is recorded")
+        void should_reject_token_from_generic_cache_when_no_current_token() {
+            when(verificationTokenCache.get(token, String.class)).thenReturn(userEmail);
+            when(verificationTokenCache.get("email:" + userEmail, String.class)).thenReturn(null);
+
+            assertThatThrownBy(() -> tokenManager.consumeToken(token))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Invalid or expired verification token");
+
+            verify(verificationTokenCache, never()).evict("email:" + userEmail);
+        }
+
+        @Test
+        @DisplayName("Should reject token with the reserved prefix without reading the cache")
+        void should_reject_token_with_reserved_prefix() {
+            assertThatThrownBy(() -> tokenManager.consumeToken("email:" + userEmail))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Invalid or expired verification token");
+
+            verifyNoInteractions(verificationTokenCache);
         }
 
         @Test
@@ -175,12 +234,43 @@ class TokenManagerTest extends UnitTestAbstract {
             byte[] serializedEmail = new StringRedisSerializer().serialize(userEmail);
             when(redisStringCommands.getDel(("emailVerificationToken::" + token).getBytes()))
                 .thenReturn(serializedEmail);
+            stubCurrentTokenCheck(1L);
 
             String email = redisTokenManager.consumeToken(token);
 
             assertThat(email).isEqualTo(userEmail);
             verify(redisStringCommands, times(1))
                 .getDel(("emailVerificationToken::" + token).getBytes());
+        }
+
+        @Test
+        @DisplayName("Should reject token via Redis when it is no longer the current one")
+        void should_reject_token_via_redis_when_not_current() {
+            byte[] serializedEmail = new StringRedisSerializer().serialize(userEmail);
+            when(redisStringCommands.getDel(("emailVerificationToken::" + token).getBytes()))
+                .thenReturn(serializedEmail);
+            stubCurrentTokenCheck(0L);
+
+            assertThatThrownBy(() -> redisTokenManager.consumeToken(token))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Invalid or expired verification token");
+
+            verify(redisScriptingCommands, times(1)).eval(
+                eq(DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8)),
+                eq(ReturnType.INTEGER),
+                eq(1),
+                eq(("emailVerificationToken::email:" + userEmail).getBytes()),
+                eq(token.getBytes()));
+        }
+
+        @Test
+        @DisplayName("Should reject token with the reserved prefix without calling Redis")
+        void should_reject_token_with_reserved_prefix_without_calling_redis() {
+            assertThatThrownBy(() -> redisTokenManager.consumeToken("email:" + userEmail))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("Invalid or expired verification token");
+
+            verifyNoInteractions(redisStringCommands, redisScriptingCommands);
         }
 
         @Test
@@ -191,6 +281,7 @@ class TokenManagerTest extends UnitTestAbstract {
             when(redisScriptingCommands.eval(
                 any(byte[].class), eq(ReturnType.VALUE), eq(1), any(byte[].class)))
                 .thenReturn(serializedEmail);
+            stubCurrentTokenCheck(1L);
 
             String email = redisTokenManager.consumeToken(token);
 
@@ -208,6 +299,16 @@ class TokenManagerTest extends UnitTestAbstract {
             assertThatThrownBy(() -> redisTokenManager.consumeToken(token))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("Invalid or expired verification token");
+        }
+
+        private void stubCurrentTokenCheck(final Long result) {
+            when(redisScriptingCommands.eval(
+                eq(DELETE_IF_CURRENT_SCRIPT.getBytes(StandardCharsets.UTF_8)),
+                eq(ReturnType.INTEGER),
+                eq(1),
+                eq(("emailVerificationToken::email:" + userEmail).getBytes()),
+                eq(token.getBytes())))
+                .thenReturn(result);
         }
     }
 

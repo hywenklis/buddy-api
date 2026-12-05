@@ -15,6 +15,8 @@ import org.springframework.context.annotation.Configuration;
 public class SwaggerApiConfig {
 
     private static final String BEARER_AUTH = "bearerAuth";
+    private static final String COOKIE_AUTH = "cookieAuth";
+    private static final String ACCESS_TOKEN_COOKIE = "access_token";
     private final BuildProperties buildProperties;
 
     public SwaggerApiConfig(final BuildProperties buildProperties) {
@@ -30,7 +32,13 @@ public class SwaggerApiConfig {
                     .type(SecurityScheme.Type.HTTP)
                     .scheme("bearer")
                     .bearerFormat("JWT")
-                    .description("JWT Authorization header using the Bearer scheme.")))
+                    .description("JWT Authorization header using the Bearer scheme."))
+                .addSecuritySchemes(COOKIE_AUTH, new SecurityScheme()
+                    .name(ACCESS_TOKEN_COOKIE)
+                    .type(SecurityScheme.Type.APIKEY)
+                    .in(SecurityScheme.In.COOKIE)
+                    .description("HttpOnly access_token cookie set by POST /v1/auth/login "
+                        + "and POST /v1/auth/refresh. The browser sends it automatically.")))
             .info(new Info()
                 .title("Buddy API")
                 .description("API for managing adoptions, pets, and shelters. "
@@ -47,6 +55,7 @@ public class SwaggerApiConfig {
             .externalDocs(new io.swagger.v3.oas.models.ExternalDocumentation()
                 .description("Project Documentation & Source Code")
                 .url("https://github.com/hywenklis/buddy-api"))
+            .addSecurityItem(new SecurityRequirement().addList(COOKIE_AUTH))
             .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH));
     }
 

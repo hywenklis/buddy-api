@@ -1,6 +1,7 @@
 import com.github.spotbugs.snom.Confidence
 import com.github.spotbugs.snom.Effort
 import com.github.spotbugs.snom.SpotBugsTask
+import java.nio.charset.StandardCharsets
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
@@ -53,6 +54,7 @@ ext {
     findsecbugsVersion = "1.14.0"
     testcontainersVersion = "1.21.4"
     resilience4jVersion = "2.3.0"
+    archunitVersion = "1.5.1"
 }
 
 dependencies {
@@ -111,6 +113,7 @@ dependencies {
     testImplementation "org.springframework.boot:spring-boot-testcontainers"
     testImplementation "org.testcontainers:junit-jupiter:${testcontainersVersion}"
     testImplementation "org.testcontainers:postgresql:${testcontainersVersion}"
+    testImplementation "com.tngtech.archunit:archunit-junit5:${archunitVersion}"
 }
 
 dependencyManagement {
@@ -139,6 +142,10 @@ springBoot {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+    systemProperty 'openapi.update', System.getProperty('openapi.update', 'false')
+    inputs.file(layout.projectDirectory.file('docs/openapi/openapi.json'))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .optional()
     finalizedBy("jacocoTestReport")
 }
 
@@ -173,6 +180,23 @@ tasks.named('checkstyleTest').configure {
     dependsOn tasks.named('compileTestJava')
 }
 
+tasks.register('checkTestComments', Checkstyle) {
+    group = 'verification'
+    description = 'Prohibits line and block comments in test Java sources.'
+    source = sourceSets.test.java
+    classpath = files()
+    checkstyleClasspath = configurations.checkstyle
+    configFile = file("${rootProject.projectDir}/config/checkstyle/checkstyle-test-comments.xml")
+    maxWarnings = 0
+    ignoreFailures = false
+    showViolations = true
+    dependsOn tasks.named('compileTestJava')
+}
+
+tasks.named('check').configure {
+    dependsOn tasks.named('checkTestComments')
+}
+
 tasks.withType(SpotBugsTask).configureEach {
     reports {
         xml.required.set(false)
@@ -202,4 +226,30 @@ pmd {
     ignoreFailures = false
     consoleOutput = true
     sourceSets = [sourceSets.main]
+}
+
+tasks.register('seedLocal', Exec) {
+    group = 'application'
+    description = 'Loads test accounts and pets into the local buddy-postgres container.'
+
+    def seedDir = layout.projectDirectory.dir('config/seed')
+    def petsJson = providers.fileContents(seedDir.file('pets.json')).asText
+    def seedSql = providers.fileContents(seedDir.file('seed.sql')).asText
+    def backfillSql = providers.fileContents(layout.projectDirectory.file(
+            'src/main/resources/db/migration/V20260827_4__backfill_pet_to_pet_v2.sql')).asText
+
+    commandLine 'docker', 'exec', '-i', 'buddy-postgres',
+            'psql', '-U', 'buddyuser', '-d', 'buddydb',
+            '-v', 'ON_ERROR_STOP=1', '--quiet', '--single-transaction', '-f', '-'
+
+    doFirst {
+        def json = petsJson.get()
+        if (json.contains('$seed_pets$')) {
+            throw new GradleException('pets.json must not contain the $seed_pets$ delimiter')
+        }
+        def loadPets = 'CREATE TEMP TABLE seed_pets ON COMMIT DROP AS SELECT $seed_pets$' +
+                json + '$seed_pets$::JSON AS data;\n'
+        def script = loadPets + seedSql.get() + '\n' + backfillSql.get()
+        standardInput = new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8))
+    }
 }

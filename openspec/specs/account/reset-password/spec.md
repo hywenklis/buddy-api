@@ -14,7 +14,8 @@ O sistema SHALL permitir a redefinição de senha mediante um token válido e n�
 
 - **WHEN** o cliente envia `POST /v1/accounts/password/reset` com um `token` válido e uma `newPassword` em conformidade com a política de senha
 - **THEN** o sistema SHALL consumir atomicamente o `token` via `ForgotPasswordTokenManager.consumeToken`, codificar a nova senha com `PasswordEncoder`, persistir a atualização da conta e retornar `200 OK`
-- **AND** o listener em `TransactionPhase.AFTER_COMMIT` SHALL invocar `TokenBlocklistService.revokeAllUserTokens` para invalidar tokens anteriores do usuário via timestamp no Redis.
+- **AND** o listener em `TransactionPhase.AFTER_COMMIT` SHALL invocar `TokenBlocklistService.revokeAllUserTokens` para invalidar tokens anteriores do usuário via timestamp no Redis
+- **AND** logo em seguida SHALL invocar `ForgotPasswordTokenManager.invalidateAllTokens`, que usa `@Retry` com fallback que registra o erro em log, para que uma falha do Redis não interrompa o listener.
 
 ### Requirement: Single-Use Atomic Reset Token Validation
 
@@ -35,6 +36,27 @@ O sistema SHALL garantir que cada token de redefinição seja consumido no máxi
 
 - **WHEN** duas requisições simultâneas tentam redefinir a senha usando o mesmo `token` válido
 - **THEN** apenas uma requisição SHALL consumir o token com sucesso retornando `200 OK` e a outra SHALL retornar `404 Not Found`.
+
+### Requirement: Only the Most Recent Reset Link Is Valid
+
+O sistema SHALL manter no máximo um link de redefinição válido por conta: o mais recente enviado por `POST /v1/accounts/password/forgot`. Ao gerar um token, `ForgotPasswordTokenManager.generateAndStoreToken` SHALL registrar também o token atual da conta no mesmo cache e com o mesmo TTL, e `ForgotPasswordTokenManager.consumeToken` SHALL aceitar o token somente se ele ainda for o atual.
+
+#### Scenario: Novo link invalida o link anterior
+
+- **WHEN** a conta solicita dois links de recuperação e o cliente envia `POST /v1/accounts/password/reset` com o `token` do primeiro link
+- **THEN** o sistema SHALL retornar `404 Not Found` para o campo `token` com a mensagem `"Invalid or expired reset token"`
+- **AND** o `token` do link mais recente SHALL continuar válido para uma única redefinição.
+
+#### Scenario: Alteração ou redefinição de senha invalida links pendentes
+
+- **WHEN** a senha da conta é redefinida por `POST /v1/accounts/password/reset` ou alterada por `PATCH /v1/accounts/password` depois que um link de recuperação foi enviado
+- **THEN** um `token` de link emitido antes da mudança SHALL retornar `404 Not Found` com a mensagem `"Invalid or expired reset token"`.
+
+#### Scenario: Token com o prefixo reservado
+
+- **WHEN** o cliente envia um `token` que começa com o prefixo reservado `email:`
+- **THEN** o sistema SHALL retornar `404 Not Found` com a mensagem `"Invalid or expired reset token"` sem consultar o Redis
+- **AND** o link atual da conta SHALL continuar válido.
 
 ### Requirement: Reset Password Input and Policy Validation
 

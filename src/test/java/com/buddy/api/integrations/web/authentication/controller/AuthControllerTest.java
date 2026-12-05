@@ -5,13 +5,18 @@ import static com.buddy.api.customverifications.CustomErrorVerifications.expectB
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectErrorStatusFrom;
 import static com.buddy.api.domains.profile.enums.ProfileTypeEnum.ADMIN;
 import static com.buddy.api.utils.RandomEmailUtils.generateValidEmail;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.iterableWithSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,17 +26,24 @@ import com.buddy.api.builders.profile.ProfileBuilder;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.domains.profile.entities.ProfileEntity;
 import com.buddy.api.integrations.IntegrationTestAbstract;
+import com.buddy.api.web.accounts.requests.ChangePasswordRequest;
 import com.buddy.api.web.authentication.requests.AuthRequest;
 import jakarta.servlet.http.Cookie;
 import java.util.Objects;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.ResultActions;
 
 class AuthControllerTest extends IntegrationTestAbstract {
 
     private static final String WEB_ORIGIN = "http://localhost:3000";
+    private static final String CHANGE_PASSWORD_URL = "/v1/accounts/password";
+    private static final String SET_COOKIE = "Set-Cookie";
+    private static final String SAME_SITE = "SameSite";
+    private static final String STRICT = "Strict";
 
     @Test
     @DisplayName("Should authenticate user successfully and filter out ADMIN profiles")
@@ -93,6 +105,36 @@ class AuthControllerTest extends IntegrationTestAbstract {
     }
 
     @Test
+    @DisplayName("Should authenticate protected requests with the cookies set by refresh")
+    void should_authenticate_with_refreshed_cookies() throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = validAccountEntity()
+            .password(passwordEncoder.encode(plain))
+            .isVerified(true)
+            .build();
+        accountRepository.save(account);
+
+        final var refreshResult = performRefreshRequest(obtainRefreshToken(plain, account))
+            .andExpect(status().isNoContent())
+            .andReturn().getResponse();
+        final var accessCookie = refreshResult.getCookie(ACCESS_TOKEN_NAME);
+        final var refreshCookie = refreshResult.getCookie(REFRESH_TOKEN_NAME);
+        assertThat(accessCookie).isNotNull();
+        assertThat(refreshCookie).isNotNull();
+
+        final var wrongCurrentPassword = new ChangePasswordRequest(
+            RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!",
+            RandomStringUtils.secure().nextAlphanumeric(10) + "aA1!"
+        );
+        expectBadRequestFrom(mockMvc.perform(patch(CHANGE_PASSWORD_URL)
+                .header(ORIGIN, WEB_ORIGIN)
+                .cookie(accessCookie, refreshCookie)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(wrongCurrentPassword))))
+            .forField("currentPassword", "Invalid current password");
+    }
+
+    @Test
     @DisplayName("Should not authenticate if email is not provided")
     void should_not_authenticate_without_email() throws Exception {
         final var req = AuthRequest.builder()
@@ -126,11 +168,41 @@ class AuthControllerTest extends IntegrationTestAbstract {
             .password(RandomStringUtils.secure().nextAlphanumeric(10))
             .build();
 
-        expectErrorStatusFrom(performAuthRequest(req), UNAUTHORIZED)
+        final var result = performAuthRequest(req)
+            .andExpect(cookie().doesNotExist(ACCESS_TOKEN_NAME))
+            .andExpect(cookie().doesNotExist(REFRESH_TOKEN_NAME));
+
+        expectErrorStatusFrom(result, UNAUTHORIZED)
             .forField(
                 CREDENTIALS_NAME,
                 "incorrect email or password"
             );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TEXT_PLAIN_VALUE, "application/json;charset=ISO-8859-1"})
+    @DisplayName("Should reject login whose body cannot be written without setting cookies")
+    void should_reject_login_without_writable_accept_and_set_no_cookies(final String accept)
+        throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = validAccountEntity()
+            .password(passwordEncoder.encode(plain))
+            .isVerified(true)
+            .build();
+        accountRepository.save(account);
+
+        final var req = AuthRequest.builder()
+            .email(account.getEmail().value())
+            .password(plain)
+            .build();
+
+        mockMvc.perform(post(AUTH_URL)
+                .header(ORIGIN, WEB_ORIGIN)
+                .accept(accept)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isNotAcceptable())
+            .andExpect(header().doesNotExist(SET_COOKIE));
     }
 
     @Test
@@ -227,7 +299,11 @@ class AuthControllerTest extends IntegrationTestAbstract {
     @Test
     @DisplayName("Should not refresh with invalid refresh token")
     void should_not_refresh_with_invalid_token() throws Exception {
-        expectErrorStatusFrom(performRefreshRequest("bad.token"), UNAUTHORIZED)
+        final var result = performRefreshRequest("bad.token")
+            .andExpect(cookie().doesNotExist(ACCESS_TOKEN_NAME))
+            .andExpect(cookie().doesNotExist(REFRESH_TOKEN_NAME));
+
+        expectErrorStatusFrom(result, UNAUTHORIZED)
             .forField("refresh-token", "Invalid refresh token or token expired");
     }
 
@@ -297,14 +373,18 @@ class AuthControllerTest extends IntegrationTestAbstract {
             .andExpect(cookie().path(ACCESS_TOKEN_NAME, "/"))
             .andExpect(cookie().secure(ACCESS_TOKEN_NAME, true))
             .andExpect(cookie().httpOnly(ACCESS_TOKEN_NAME, true))
+            .andExpect(cookie().attribute(ACCESS_TOKEN_NAME, SAME_SITE, STRICT))
             .andExpect(cookie().exists(REFRESH_TOKEN_NAME))
             .andExpect(cookie().value(REFRESH_TOKEN_NAME, notNullValue()))
             .andExpect(cookie().maxAge(REFRESH_TOKEN_NAME, 86400))
             .andExpect(cookie().path(REFRESH_TOKEN_NAME, "/"))
             .andExpect(cookie().secure(REFRESH_TOKEN_NAME, true))
             .andExpect(cookie().httpOnly(REFRESH_TOKEN_NAME, true))
-            .andExpect(jsonPath("$.accessToken", notNullValue()))
-            .andExpect(jsonPath("$.refreshToken", notNullValue()))
+            .andExpect(cookie().attribute(REFRESH_TOKEN_NAME, SAME_SITE, STRICT))
+            .andExpect(header().stringValues(SET_COOKIE, iterableWithSize(2)))
+            .andExpect(jsonPath("$.length()", equalTo(1)))
+            .andExpect(jsonPath("$.accessToken").doesNotExist())
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
             .andExpect(jsonPath("$.profiles[0].name", equalTo(profile.getName())))
             .andExpect(
                 jsonPath(
@@ -317,8 +397,8 @@ class AuthControllerTest extends IntegrationTestAbstract {
         final ResultActions result,
         final String refreshToken
     ) throws Exception {
-        result.andExpect(status().isOk())
-            .andExpect(header().string("Content-Type", "application/json"))
+        result.andExpect(status().isNoContent())
+            .andExpect(content().string(""))
             .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN))
             .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
             .andExpect(cookie().exists(ACCESS_TOKEN_NAME))
@@ -327,11 +407,15 @@ class AuthControllerTest extends IntegrationTestAbstract {
             .andExpect(cookie().path(ACCESS_TOKEN_NAME, "/"))
             .andExpect(cookie().secure(ACCESS_TOKEN_NAME, true))
             .andExpect(cookie().httpOnly(ACCESS_TOKEN_NAME, true))
+            .andExpect(cookie().attribute(ACCESS_TOKEN_NAME, SAME_SITE, STRICT))
             .andExpect(cookie().exists(REFRESH_TOKEN_NAME))
             .andExpect(cookie().value(REFRESH_TOKEN_NAME, not(equalTo(refreshToken))))
-            .andExpect(jsonPath("$.accessToken", notNullValue()))
-            .andExpect(jsonPath("$.refreshToken", not(equalTo(refreshToken))))
-            .andExpect(jsonPath("$.profiles").doesNotExist());
+            .andExpect(cookie().maxAge(REFRESH_TOKEN_NAME, 86400))
+            .andExpect(cookie().path(REFRESH_TOKEN_NAME, "/"))
+            .andExpect(cookie().secure(REFRESH_TOKEN_NAME, true))
+            .andExpect(cookie().httpOnly(REFRESH_TOKEN_NAME, true))
+            .andExpect(cookie().attribute(REFRESH_TOKEN_NAME, SAME_SITE, STRICT))
+            .andExpect(header().stringValues(SET_COOKIE, iterableWithSize(2)));
     }
 
     @Test
