@@ -29,6 +29,7 @@ public class CreatePetController implements CreatePetControllerDoc {
     @PreAuthorize("hasRole('SHELTER') and hasAuthority('SCOPE_VERIFIED')")
     @RateLimited(
         useIp = true,
+        userKey = RateLimited.UserKey.AUTHENTICATED_USER,
         operation = "createPet",
         limitMessage =
             "Too many pet registration requests. Please wait a minute before trying again."

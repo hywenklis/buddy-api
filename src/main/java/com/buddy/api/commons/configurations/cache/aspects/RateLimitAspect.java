@@ -1,5 +1,6 @@
 package com.buddy.api.commons.configurations.cache.aspects;
 
+import com.buddy.api.commons.configurations.cache.RateLimitUserResolver;
 import com.buddy.api.commons.configurations.cache.annotations.RateLimited;
 import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.commons.exceptions.TooManyRequestsException;
@@ -36,6 +37,7 @@ public class RateLimitAspect {
     private static final String RATE_LIMIT_COUNT_KEY_PREFIX = "rate-limit:count:";
     private final ProxyManager<byte[]> proxyManager;
     private final RateLimitProperties rateLimitProperties;
+    private final RateLimitUserResolver rateLimitUserResolver;
     private final SpelExpressionParser spelParser = new SpelExpressionParser();
     @Value("${buddy.security.trusted-proxy-addresses:}")
     private List<String> trustedProxyAddresses = List.of();
@@ -43,12 +45,21 @@ public class RateLimitAspect {
     @Before("@annotation(rateLimited)")
     public void checkRateLimit(final JoinPoint joinPoint, final RateLimited rateLimited) {
         String email = extractEmail(joinPoint, rateLimited.emailSpel());
-        String ip = rateLimited.useIp() ? extractClientIp() : "";
-        boolean emailAllowed = consume(rateLimited.operation(), "email", email);
-        boolean ipAllowed = !rateLimited.useIp()
+        Optional<String> verifiedUser = StringUtils.isBlank(email)
+            ? rateLimitUserResolver.resolve(rateLimited.userKey())
+            : Optional.empty();
+        boolean useIpBucket = verifiedUser.isEmpty()
+            && (rateLimited.useIp() || StringUtils.isBlank(email));
+        String ip = useIpBucket ? extractClientIp() : "";
+        boolean emailAllowed = StringUtils.isBlank(email)
+            || consume(rateLimited.operation(), "email", email);
+        boolean userAllowed = verifiedUser
+            .map(user -> consume(rateLimited.operation(), "user", user))
+            .orElse(true);
+        boolean ipAllowed = !useIpBucket
             || consume(rateLimited.operation(), "ip", ip);
 
-        if (!emailAllowed || !ipAllowed) {
+        if (!emailAllowed || !userAllowed || !ipAllowed) {
             log.warn("Rate limit exceeded for {} request. email={}, ip={}", rateLimited.operation(),
                 email, ip);
             throw new TooManyRequestsException(rateLimited.limitMessage());

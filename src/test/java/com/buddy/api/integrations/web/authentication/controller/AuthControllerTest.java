@@ -3,6 +3,7 @@ package com.buddy.api.integrations.web.authentication.controller;
 import static com.buddy.api.builders.account.AccountBuilder.validAccountEntity;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectErrorStatusFrom;
+import static com.buddy.api.customverifications.CustomErrorVerifications.expectManyRequestFrom;
 import static com.buddy.api.domains.profile.enums.ProfileTypeEnum.ADMIN;
 import static com.buddy.api.utils.RandomEmailUtils.generateValidEmail;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,18 +24,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.buddy.api.builders.profile.ProfileBuilder;
+import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.domains.profile.entities.ProfileEntity;
 import com.buddy.api.integrations.IntegrationTestAbstract;
 import com.buddy.api.web.accounts.requests.ChangePasswordRequest;
 import com.buddy.api.web.authentication.requests.AuthRequest;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
 import java.util.Objects;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 class AuthControllerTest extends IntegrationTestAbstract {
@@ -44,6 +48,11 @@ class AuthControllerTest extends IntegrationTestAbstract {
     private static final String SET_COOKIE = "Set-Cookie";
     private static final String SAME_SITE = "SameSite";
     private static final String STRICT = "Strict";
+    private static final String REFRESH_LIMIT_MESSAGE =
+        "Too many refresh attempts. Please wait a minute before trying again.";
+
+    @Autowired
+    private RateLimitProperties rateLimitProperties;
 
     @Test
     @DisplayName("Should authenticate user successfully and filter out ADMIN profiles")
@@ -308,6 +317,83 @@ class AuthControllerTest extends IntegrationTestAbstract {
     }
 
     @Test
+    @DisplayName("Should keep the refresh limit of each user separate from other users")
+    void should_keep_refresh_limit_per_user() throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var limitedAccount = saveVerifiedAccount(plain);
+        final var otherAccount = saveVerifiedAccount(plain);
+        var limitedRefresh = obtainRefreshToken(plain, limitedAccount);
+        final var otherRefresh = obtainRefreshToken(plain, otherAccount);
+
+        for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+            limitedRefresh = Objects.requireNonNull(performRefreshRequest(limitedRefresh)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(REFRESH_TOKEN_NAME)).getValue();
+        }
+
+        expectManyRequestFrom(performRefreshRequest(limitedRefresh))
+            .forField("rateLimit", REFRESH_LIMIT_MESSAGE);
+        assertRefreshSuccess(performRefreshRequest(otherRefresh), otherRefresh);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"X-Refresh-Token", "Refresh-Token"})
+    @DisplayName("Should keep the refresh limit per user when the token comes in a header")
+    void should_keep_refresh_limit_per_user_with_header(final String header) throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        var limitedRefresh = obtainRefreshToken(plain, saveVerifiedAccount(plain));
+        final var otherRefresh = obtainRefreshToken(plain, saveVerifiedAccount(plain));
+
+        for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+            limitedRefresh = Objects.requireNonNull(performHeaderRefreshRequest(header,
+                    limitedRefresh)
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(REFRESH_TOKEN_NAME)).getValue();
+        }
+
+        expectManyRequestFrom(performHeaderRefreshRequest(header, limitedRefresh))
+            .forField("rateLimit", REFRESH_LIMIT_MESSAGE);
+        performHeaderRefreshRequest(header, otherRefresh).andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("Should charge the refresh limit to the refresh token owner, not the session user")
+    void should_charge_refresh_limit_to_refresh_token_owner() throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var sessionAccount = saveVerifiedAccount(plain);
+        final var refreshAccount = saveVerifiedAccount(plain);
+        final var sessionCookie = new Cookie(ACCESS_TOKEN_NAME,
+            jwtUtil.generateAccessToken(sessionAccount.getEmail().value(), List.of()));
+        final var sessionRefresh = obtainRefreshToken(plain, sessionAccount);
+        var otherRefresh = obtainRefreshToken(plain, refreshAccount);
+
+        for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+            otherRefresh = Objects.requireNonNull(mockMvc.perform(post(REFRESH_URL)
+                    .header(ORIGIN, WEB_ORIGIN)
+                    .cookie(sessionCookie, new Cookie(REFRESH_TOKEN_NAME, otherRefresh)))
+                .andExpect(status().isNoContent())
+                .andReturn().getResponse().getCookie(REFRESH_TOKEN_NAME)).getValue();
+        }
+
+        assertRefreshSuccess(performRefreshRequest(sessionRefresh), sessionRefresh);
+    }
+
+    @Test
+    @DisplayName("Should not let refresh attempts without a session limit signed-in users")
+    void should_not_limit_users_by_anonymous_refresh_attempts() throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var refresh = obtainRefreshToken(plain, saveVerifiedAccount(plain));
+
+        for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+            performRefreshRequest(null).andExpect(status().isUnauthorized());
+        }
+
+        expectManyRequestFrom(performRefreshRequest(null))
+            .forField("rateLimit", REFRESH_LIMIT_MESSAGE);
+        assertRefreshSuccess(performRefreshRequest(refresh), refresh);
+    }
+
+    @Test
     @DisplayName("Should not authenticate when email exceeds maximum length")
     void should_not_authenticate_with_email_too_long() throws Exception {
         String longEmail = "a".repeat(60) + "@" + "b".repeat(40) + ".com";
@@ -318,6 +404,13 @@ class AuthControllerTest extends IntegrationTestAbstract {
 
         expectBadRequestFrom(performAuthRequest(req))
             .forFieldContains(EMAIL, "Account email must be at most 100 characters");
+    }
+
+    private AccountEntity saveVerifiedAccount(final String plain) {
+        return accountRepository.save(validAccountEntity()
+            .password(passwordEncoder.encode(plain))
+            .isVerified(true)
+            .build());
     }
 
     private ResultActions performAuthRequest(final AuthRequest req) throws Exception {
@@ -336,6 +429,14 @@ class AuthControllerTest extends IntegrationTestAbstract {
         var authResult = performAuthRequest(req)
             .andReturn().getResponse();
         return Objects.requireNonNull(authResult.getCookie(REFRESH_TOKEN_NAME)).getValue();
+    }
+
+    private ResultActions performHeaderRefreshRequest(final String header,
+                                                      final String refreshToken)
+        throws Exception {
+        return mockMvc.perform(post(REFRESH_URL)
+            .header(ORIGIN, WEB_ORIGIN)
+            .header(header, refreshToken));
     }
 
     private ResultActions performRefreshRequest(final String refreshToken) throws Exception {

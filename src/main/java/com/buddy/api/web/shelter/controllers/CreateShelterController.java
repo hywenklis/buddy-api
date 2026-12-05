@@ -35,6 +35,7 @@ public class CreateShelterController {
     @PreAuthorize("hasAuthority('SCOPE_VERIFIED')")
     @RateLimited(
         useIp = true,
+        userKey = RateLimited.UserKey.AUTHENTICATED_USER,
         operation = "createShelter",
         limitMessage =
             "Too many shelter registration requests. Please wait a minute before trying again."
