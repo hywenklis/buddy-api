@@ -11,5 +11,12 @@ public @interface RateLimited {
     String operation();
     String emailSpel() default "";
     boolean useIp() default true;
+    UserKey userKey() default UserKey.NONE;
     String limitMessage() default "Too many requests. Please wait before trying again.";
+
+    enum UserKey {
+        NONE,
+        AUTHENTICATED_USER,
+        REFRESH_TOKEN
+    }
 }

@@ -159,12 +159,17 @@ O sistema SHALL permitir atualização parcial via `PUT /v2/pets/{id}` apenas pa
 
 ### Requirement: Pet V2 Mutating Endpoints Rate Limiting
 
-O sistema SHALL proteger os endpoints mutantes `POST /v2/pets/register` e `PUT /v2/pets/{id}` com rate limiting baseado em IP e operação, retornando `429 Too Many Requests` quando o limite configurado for excedido.
+O sistema SHALL proteger os endpoints mutantes `POST /v2/pets/register` e `PUT /v2/pets/{id}` com rate limiting por usuário autenticado e operação (`@RateLimited(userKey = AUTHENTICATED_USER)`), conforme `engineering/rate-limiting`, retornando `429 Too Many Requests` quando o limite configurado for excedido.
 
 #### Scenario: Excesso de requisições no cadastro de pet V2
 
 - **WHEN** um cliente excede o limite de requisições configurado para a operação `createPetV2` em `POST /v2/pets/register`
 - **THEN** o sistema SHALL bloquear a chamada com `429 Too Many Requests` e a mensagem configurada na anotação `@RateLimited`.
+
+#### Scenario: Limite de cadastro de um abrigo não afeta outro abrigo
+
+- **WHEN** um abrigo autenticado excede o limite da operação `createPetV2` em `POST /v2/pets/register`
+- **THEN** o sistema SHALL continuar aceitando com `201 Created` o cadastro de pets de um abrigo autenticado de outra conta, porque a chave do limite é a conta.
 
 #### Scenario: Excesso de requisições na atualização de pet V2
 
