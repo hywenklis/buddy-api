@@ -229,6 +229,27 @@
         },
         "type" : "object"
       },
+      "CurrentAccountResponse" : {
+        "properties" : {
+          "accountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "isVerified" : {
+            "type" : "boolean"
+          },
+          "profiles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProfileResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "EntityModelPetParamsResponse" : {
         "properties" : {
           "avatar" : {
@@ -1432,6 +1453,56 @@
           }
         },
         "summary" : "Logout user",
+        "tags" : [
+          "Authentication"
+        ]
+      }
+    },
+    "/v1/auth/me" : {
+      "get" : {
+        "description" : "Returns the account identified by the access token, whether it is verified (isVerified) and its profiles, with the same profile filter as the login (deleted and ADMIN profiles are omitted). The account is never taken from request parameters.",
+        "operationId" : "getCurrentAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentAccountResponse"
+                }
+              }
+            },
+            "description" : "Authenticated account returned successfully"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized (e.g., missing, invalid, expired or revoked access token)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Account is blocked or deleted"
+          }
+        },
+        "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
+          {
+            "bearerAuth" : [ ]
+          }
+        ],
+        "summary" : "Get the authenticated account",
         "tags" : [
           "Authentication"
         ]

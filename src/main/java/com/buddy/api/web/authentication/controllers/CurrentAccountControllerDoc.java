@@ -21,7 +21,10 @@ public interface CurrentAccountControllerDoc {
             + "verified (isVerified) and its profiles, with the same profile filter as the login "
             + "(deleted and ADMIN profiles are omitted). "
             + "The account is never taken from request parameters.",
-        security = @SecurityRequirement(name = "bearerAuth")
+        security = {
+            @SecurityRequirement(name = "cookieAuth"),
+            @SecurityRequirement(name = "bearerAuth")
+        }
     )
     @ApiResponses(value = {
         @ApiResponse(
