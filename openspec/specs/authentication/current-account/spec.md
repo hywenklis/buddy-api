@@ -26,14 +26,14 @@ O sistema SHALL responder `GET /v1/auth/me` com a conta identificada pelo access
 - **WHEN** a requisição traz parâmetros que indicam outra conta
 - **THEN** o sistema SHALL ignorá-los e retornar somente a conta da sessão.
 
-### Requirement: Session Validation in CurrentAccountService
+### Requirement: Session Validation for the Current Account
 
-`CurrentAccountService` SHALL validar a sessão a partir do `AuthenticatedUser`, sem nova consulta da conta ao banco, porque a rota fica sob o `permitAll` de `/v1/auth/**` no `SecurityConfig`.
+`GET /v1/auth/me` SHALL exigir sessão no `SecurityConfig` (`authenticated()` antes do `permitAll` de `/v1/auth/**`). `CurrentAccountService` SHALL validar o estado da conta a partir do `AuthenticatedUser`, sem nova consulta da conta ao banco.
 
 #### Scenario: Sem sessão válida
 
 - **WHEN** o access token está ausente, é inválido, expirou ou foi revogado por logout ou troca de senha
-- **THEN** o sistema SHALL retornar `401 Unauthorized` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`, com os headers CORS da origem permitida.
+- **THEN** o sistema SHALL responder conforme o requisito "Unauthenticated Requests Answer 401 With CORS" da spec `authentication/session-security`: `401 Unauthorized` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`, com o header `WWW-Authenticate: Bearer` e os headers CORS da origem permitida.
 
 #### Scenario: Conta bloqueada ou apagada
 
