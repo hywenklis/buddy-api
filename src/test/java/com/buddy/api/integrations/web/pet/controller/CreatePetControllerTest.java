@@ -50,15 +50,15 @@ class CreatePetControllerTest extends IntegrationTestAbstract {
 
 
     @Test
-    @DisplayName("Should return 403 Forbidden when request has no token")
-    void should_return_403_when_unauthenticated() throws Exception {
+    @DisplayName("Should return 401 Unauthorized when request has no token")
+    void should_return_401_when_unauthenticated() throws Exception {
         var shelter = shelterComponent.createShelterNoPets();
         var request = createPetRequest(shelter.getId());
 
         mockMvc.perform(post(PET_REGISTER_URL)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -80,6 +80,44 @@ O sistema SHALL entregar o access token e o refresh token ao cliente somente nos
 - **THEN** o sistema SHALL aceitar esses headers como alternativa aos cookies na requisição
 - **AND** os tokens novos emitidos pelo login e pelo refresh SHALL continuar sendo entregues somente nos headers `Set-Cookie`, de onde esse cliente deve lê-los.
 
+### Requirement: Unauthenticated Requests Answer 401 With CORS
+
+O sistema SHALL responder `401 Unauthorized` a toda requisição sem sessão válida a uma rota protegida, conforme a RFC 9110 (seção 15.5.2), com o corpo `ErrorResponse` no campo `access-token`, a mensagem `"Access token is missing, invalid or expired"`, o header `WWW-Authenticate: Bearer` e os headers CORS da origem permitida. O CORS SHALL rodar dentro da cadeia do Spring Security, antes da checagem de autenticação. O `403 Forbidden` SHALL ficar só para quem está autenticado e não tem permissão.
+
+#### Scenario: Rota protegida sem sessão válida
+
+- **WHEN** um cliente de origem permitida chama uma rota protegida sem access token, ou com access token inválido, expirado, revogado ou de uma conta removida do banco (sem a linha em `account`), no cookie `access_token` ou no header `Authorization: Bearer`, com qualquer header `Accept`
+- **THEN** a resposta SHALL ter status `401` e corpo `ErrorResponse` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`
+- **AND** a resposta SHALL conter o header `WWW-Authenticate: Bearer`
+- **AND** a resposta SHALL conter `Access-Control-Allow-Origin` com a origem da requisição e `Access-Control-Allow-Credentials: true`.
+
+#### Scenario: Rota pública com token de conta removida do banco
+
+- **WHEN** uma rota pública recebe um access token válido de uma conta removida do banco
+- **THEN** `JwtAuthenticationFilter` SHALL tratar a requisição como anônima, sem deixar a exceção escapar do filtro
+- **AND** a rota pública SHALL responder normalmente.
+
+#### Scenario: Erro desviado para a página de erro
+
+- **WHEN** o servidor desvia uma requisição para `/error` por um erro (por exemplo, `400` do `StrictHttpFirewall`)
+- **THEN** a resposta SHALL manter o status do erro original, com ou sem sessão, porque o despacho `ERROR` não exige autenticação
+- **AND** uma chamada direta a `/error` sem sessão SHALL continuar respondendo `401`.
+
+#### Scenario: Preflight de rota protegida
+
+- **WHEN** um navegador envia o preflight CORS (`OPTIONS` com `Access-Control-Request-Method`) para uma rota protegida, vindo de uma origem permitida
+- **THEN** a resposta SHALL ter status `200` com `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods` e `Access-Control-Allow-Credentials: true`, sem exigir sessão.
+
+#### Scenario: Origem não permitida
+
+- **WHEN** uma rota protegida recebe uma requisição de uma origem fora de `buddy.security.cors.allowed-origins`
+- **THEN** a resposta SHALL ter status `403` e SHALL NOT conter `Access-Control-Allow-Origin`.
+
+#### Scenario: Autenticado sem permissão
+
+- **WHEN** um cliente com sessão válida chama uma rota cuja regra de `@PreAuthorize` ele não cumpre
+- **THEN** a resposta SHALL continuar com status `403` e corpo `ErrorResponse` no campo `authorization`.
+
 ### Requirement: Automatic Flyway Migration Bootstrap on Spring Boot 4
 
 O projeto `buddy-api` SHALL incluir o starter oficial do Flyway para Spring Boot 4 para garantir que as migrações SQL sejam executadas automaticamente na inicialização da aplicação.
