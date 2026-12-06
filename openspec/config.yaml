@@ -22,7 +22,7 @@ context: |
   Segurança, LGPD e Rate Limiting:
   - `TermsAcceptanceEntity` é um recibo legal imutável de consentimento (LGPD) e não deve ser alterada ou reutilizada para auditoria genérica; eventos de segurança usam `SecurityAuditEventEntity` (`domains.audit`) com IP criptografado via `IpAddressEncryptor`.
   - Revogação global de sessões utiliza timestamp por usuário no Redis (`TokenBlocklistService.revokeAllUserTokens`), sem deleção física de refresh tokens.
-  - `@RateLimited` usa buckets independentes por operação/e-mail e operação/IP, desabilitando o bucket por IP quando `useIp = false`.
+  - `@RateLimited` usa buckets por operação/e-mail (e também por operação/IP quando `useIp = true`) se `emailSpel` resolve um e-mail; sem e-mail, usa o bucket por operação/usuário da fonte declarada em `userKey` (`AUTHENTICATED_USER` ou `REFRESH_TOKEN`, só com usuário verificado) e, sem usuário, volta para o bucket por operação/IP, mesmo com `useIp = false`.
 
   Quality gates automatizados (não duplicar como prosa):
   - `./gradlew build` valida: ArchUnit (`src/test/java/com/buddy/api/architecture/` — isolamento de repositories DDD, isolamento da camada `web`, disciplina de `record`), `OpenApiContractIntegrationTest` (`docs/openapi/openapi.json`), Checkstyle 13.3.0 (`maxWarnings = 0`), `checkTestComments` (zero comentários em `src/test/java`), SpotBugs (`Effort.MAX`, `Confidence.HIGH`, FindSecBugs) e PMD 7.22.0.
