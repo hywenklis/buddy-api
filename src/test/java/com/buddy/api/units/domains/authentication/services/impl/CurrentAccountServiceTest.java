@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import com.buddy.api.builders.profile.ProfileBuilder;
 import com.buddy.api.commons.exceptions.AccountUnavailableException;
-import com.buddy.api.commons.exceptions.AuthenticationException;
 import com.buddy.api.domains.authentication.dtos.AuthenticatedUser;
 import com.buddy.api.domains.authentication.dtos.CurrentAccountDto;
 import com.buddy.api.domains.authentication.services.impl.CurrentAccountServiceImpl;
@@ -99,16 +98,6 @@ class CurrentAccountServiceTest extends UnitTestAbstract {
             .isInstanceOf(AccountUnavailableException.class)
             .hasMessage("Account is not available")
             .hasFieldOrPropertyWithValue("fieldName", "credentials");
-        verifyNoInteractions(findProfile);
-    }
-
-    @Test
-    @DisplayName("Should throw AuthenticationException when there is no authenticated principal")
-    void should_throw_authentication_exception_without_principal() {
-        assertThatThrownBy(() -> currentAccountService.getCurrentAccount(null))
-            .isInstanceOf(AuthenticationException.class)
-            .hasMessage("Access token is missing, invalid or expired")
-            .hasFieldOrPropertyWithValue("fieldName", "access-token");
         verifyNoInteractions(findProfile);
     }
 

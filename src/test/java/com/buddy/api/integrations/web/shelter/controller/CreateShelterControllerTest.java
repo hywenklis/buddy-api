@@ -38,14 +38,14 @@ class CreateShelterControllerTest extends IntegrationTestAbstract {
     }
 
     @Test
-    @DisplayName("Should return 403 Forbidden when request has no token")
-    void should_return_403_when_unauthenticated() throws Exception {
+    @DisplayName("Should return 401 Unauthorized when request has no token")
+    void should_return_401_when_unauthenticated() throws Exception {
         var request = createShelterRequest();
 
         mockMvc.perform(post(SHELTER_REGISTER_URL)
                 .contentType(APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isUnauthorized());
     }
 
     @Test
