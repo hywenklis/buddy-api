@@ -22,6 +22,7 @@ public final class VerifyRuntime {
     private static final Pattern UUID_FIELD_PATTERN = Pattern.compile(
         "\"id\"\\s*:\\s*\"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\""
     );
+    private static final Pattern WIREMOCK_POSITIVE_COUNT = Pattern.compile("\"count\"\\s*:\\s*[1-9]\\d*");
     private static final String DEFAULT_BASE_URL = "http://localhost:8080/api";
     private static final String DEFAULT_WIREMOCK_URL = "http://localhost:8089";
     private static final Path DEFAULT_EVIDENCE_PATH = Path.of("build", "verification", "evidence.md");
@@ -164,13 +165,22 @@ public final class VerifyRuntime {
             );
         });
 
-        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + test_user@example.com", () -> {
+        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + accountId/email/isVerified/profiles", () -> {
             final String cookieHeader = "access_token=" + session.get("access_token");
             final ResponseBox res = send("GET", baseUrl + "/v1/auth/me", null, Map.of("Cookie", cookieHeader));
+            final boolean hasAccountId = res.body.contains("\"accountId\"");
             final boolean hasEmail = res.body.contains("\"test_user@example.com\"");
+            final boolean hasIsVerified = res.body.contains("\"isVerified\"");
             final boolean hasProfiles = res.body.contains("\"profiles\"");
-            final boolean ok = res.status == 200 && hasEmail && hasProfiles;
-            return CheckOutcome.of(ok, res.status, "emailMatched=" + hasEmail + ", hasProfiles=" + hasProfiles);
+            final boolean ok = res.status == 200 && hasAccountId && hasEmail && hasIsVerified && hasProfiles;
+            return CheckOutcome.of(
+                ok,
+                res.status,
+                "accountId=" + hasAccountId
+                    + ", emailMatched=" + hasEmail
+                    + ", isVerified=" + hasIsVerified
+                    + ", hasProfiles=" + hasProfiles
+            );
         });
 
         final String[] revokedTokenHolder = new String[1];
@@ -184,12 +194,13 @@ public final class VerifyRuntime {
             refreshedCookies.capture(setCookies);
             final boolean hasHttpOnly = hasCookieWithAttribute(setCookies, "access_token", "httponly")
                 && hasCookieWithAttribute(setCookies, "refresh_token", "httponly");
+            final boolean hasNewPair = refreshedCookies.has("access_token")
+                && refreshedCookies.has("refresh_token");
             final String nextRefresh = refreshedCookies.get("refresh_token");
-            final boolean rotated = refreshedCookies.has("access_token")
-                && refreshedCookies.has("refresh_token")
+            final boolean rotated = hasNewPair
                 && hasHttpOnly
                 && !nextRefresh.equals(previousRefresh);
-            if (rotated) {
+            if (hasNewPair) {
                 session.capture(setCookies);
             }
             revokedTokenHolder[0] = nextRefresh;
@@ -356,9 +367,14 @@ public final class VerifyRuntime {
     }
 
     private boolean waitForWireMockGateway(final String expectedEmail) throws IOException, InterruptedException {
+        final String escapedEmail = expectedEmail.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"");
+        final String queryPayload = String.format(
+            "{\"method\":\"POST\",\"urlPath\":\"/v1/gateway\",\"bodyPatterns\":[{\"matchesJsonPath\":\"$.content.recipients[?(@ == '%s')]\"}]}",
+            escapedEmail
+        );
         for (int attempt = 0; attempt < 12; attempt++) {
-            final ResponseBox res = send("GET", wiremockUrl + "/__admin/requests", null, Map.of());
-            if (res.status == 200 && res.body.contains("/v1/gateway") && res.body.contains(expectedEmail)) {
+            final ResponseBox res = postJson(wiremockUrl + "/__admin/requests/count", queryPayload, null);
+            if (res.status == 200 && WIREMOCK_POSITIVE_COUNT.matcher(res.body).find()) {
                 return true;
             }
             Thread.sleep(500);

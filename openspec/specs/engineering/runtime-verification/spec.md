@@ -28,7 +28,7 @@ O repositório SHALL prover o utilitário executável `scripts/verify/VerifyRunt
 #### Scenario: Execução de checagens de saúde e jornadas contra a aplicação ativa
 
 - **WHEN** um operador executa `java scripts/verify/VerifyRuntime.java <comando>` (`doctor`, `auth`, `accounts`, `pets`, `terms` ou `all`) contra o `buddy-api` em execução com PostgreSQL, Redis e WireMock
-- **THEN** o driver SHALL verificar status HTTP, contrato cookie-only (`HttpOnly`, rotação verificada na resposta de `/v1/auth/refresh`, `/v1/auth/me` com e sem sessão, blocklist no Redis após `/v1/auth/logout`), headers CORS, rejeição sem aceite de termos, entrega assíncrona no WireMock (`/v1/gateway`) correlacionada pelo e-mail da execução, listagem/autorização em `/v2/pets`, proteção/provisionamento (somente em `404`) em `/v1/terms` e logout auditado nas jornadas autenticadas
+- **THEN** o driver SHALL verificar status HTTP, contrato cookie-only (`HttpOnly`, rotação verificada na resposta de `/v1/auth/refresh`, `/v1/auth/me` sem sessão e autenticado validando `accountId`, `email`, `isVerified` e `profiles`, blocklist no Redis após `/v1/auth/logout`), headers CORS, rejeição sem aceite de termos, entrega assíncrona no WireMock (`POST /v1/gateway`) correlacionada por `content.recipients` na mesma requisição, listagem/autorização em `/v2/pets`, proteção/provisionamento (somente em `404`) em `/v1/terms` e logout auditado nas jornadas autenticadas
 - **AND** SHALL gravar o relatório estruturado em `build/verification/evidence.md` encerrando com código de saída zero apenas quando todas as asserções passarem.
 
 #### Scenario: Falha em asserção de runtime interrompe com código não zero
