@@ -35,6 +35,12 @@ O sistema SHALL responder `GET /v1/auth/me` com a conta identificada pelo access
 - **WHEN** o access token está ausente, é inválido, expirou, foi revogado por logout ou troca de senha, ou é de uma conta removida do banco (sem a linha em `account`)
 - **THEN** o sistema SHALL responder conforme o requisito "Unauthenticated Requests Answer 401 With CORS" da spec `authentication/session-security`: `401 Unauthorized` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`, com o header `WWW-Authenticate: Bearer` e os headers CORS da origem permitida.
 
+#### Scenario: Service chamado sem principal
+
+- **WHEN** `CurrentAccountService` recebe um `AuthenticatedUser` nulo (por exemplo, um chamador fora da rota protegida)
+- **THEN** o service SHALL lançar `AuthenticationException` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`, sem `NullPointerException`
+- **AND** o `CurrentAccountService` SHALL NOT consultar os perfis da conta.
+
 #### Scenario: Conta bloqueada ou com exclusão lógica
 
 - **WHEN** a conta da sessão está bloqueada ou marcada como excluída (`isDeleted`), mas ainda existe no banco

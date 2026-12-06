@@ -103,6 +103,12 @@ O sistema SHALL responder `401 Unauthorized` a toda requisição sem sessão vá
 - **THEN** a resposta SHALL manter o status do erro original, com ou sem sessão, porque o despacho `ERROR` não exige autenticação
 - **AND** uma chamada direta a `/error` sem sessão SHALL continuar respondendo `401`.
 
+#### Scenario: Um único filtro de CORS
+
+- **WHEN** a aplicação sobe
+- **THEN** o `GlobalCorsConfig` SHALL expor só o bean `CorsConfigurationSource` (`corsConfigurationSource`), e o Spring Security SHALL criar a partir dele o único `CorsFilter`, dentro da `SecurityFilterChain`
+- **AND** nenhum bean `CorsFilter` SHALL existir no contexto, porque o Spring Boot registra todo bean `Filter` também no container Servlet.
+
 #### Scenario: Preflight de rota protegida
 
 - **WHEN** um navegador envia o preflight CORS (`OPTIONS` com `Access-Control-Request-Method`) para uma rota protegida, vindo de uma origem permitida
