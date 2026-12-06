@@ -86,14 +86,14 @@ O sistema SHALL responder `401 Unauthorized` a toda requisição sem sessão vá
 
 #### Scenario: Rota protegida sem sessão válida
 
-- **WHEN** um cliente de origem permitida chama uma rota protegida sem access token, ou com access token inválido, expirado, revogado ou de uma conta apagada do banco, no cookie `access_token` ou no header `Authorization: Bearer`, com qualquer header `Accept`
+- **WHEN** um cliente de origem permitida chama uma rota protegida sem access token, ou com access token inválido, expirado, revogado ou de uma conta removida do banco (sem a linha em `account`), no cookie `access_token` ou no header `Authorization: Bearer`, com qualquer header `Accept`
 - **THEN** a resposta SHALL ter status `401` e corpo `ErrorResponse` no campo `access-token` com a mensagem `"Access token is missing, invalid or expired"`
 - **AND** a resposta SHALL conter o header `WWW-Authenticate: Bearer`
 - **AND** a resposta SHALL conter `Access-Control-Allow-Origin` com a origem da requisição e `Access-Control-Allow-Credentials: true`.
 
-#### Scenario: Rota pública com token de conta apagada do banco
+#### Scenario: Rota pública com token de conta removida do banco
 
-- **WHEN** uma rota pública recebe um access token válido de uma conta apagada do banco
+- **WHEN** uma rota pública recebe um access token válido de uma conta removida do banco
 - **THEN** `JwtAuthenticationFilter` SHALL tratar a requisição como anônima, sem deixar a exceção escapar do filtro
 - **AND** a rota pública SHALL responder normalmente.
 
