@@ -35,9 +35,13 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.filter.CorsFilter;
 
 @DisplayName("Unauthenticated access to protected routes")
 class UnauthenticatedAccessIntegrationTest extends IntegrationTestAbstract {
@@ -56,6 +60,12 @@ class UnauthenticatedAccessIntegrationTest extends IntegrationTestAbstract {
 
     @Autowired
     private AuthProperties authProperties;
+
+    @Autowired
+    private ApplicationContext applicationContext;
+
+    @Autowired
+    private SecurityFilterChain securityFilterChain;
 
     @Test
     @DisplayName("Should return 401 with Bearer challenge and CORS headers when token is missing")
@@ -211,6 +221,18 @@ class UnauthenticatedAccessIntegrationTest extends IntegrationTestAbstract {
             .header(ORIGIN, WEB_ORIGIN));
 
         expectUnauthorizedWithCors(result);
+    }
+
+    @Test
+    @DisplayName("Should register the CORS filter only inside the security filter chain")
+    void should_register_cors_filter_only_in_security_filter_chain() {
+        assertThat(applicationContext.getBeansOfType(CorsFilter.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(FilterRegistrationBean.class).values())
+            .extracting(FilterRegistrationBean::getFilter)
+            .noneMatch(CorsFilter.class::isInstance);
+        assertThat(securityFilterChain.getFilters())
+            .filteredOn(CorsFilter.class::isInstance)
+            .hasSize(1);
     }
 
     private AccountEntity saveAccount() {
