@@ -43,3 +43,13 @@ O repositório SHALL permanecer livre de arquivos de rascunho ou resumos gerados
 - **WHEN** a higiene do repositório é aplicada
 - **THEN** `scratch.java` e `WIKI_SUMMARY.md` SHALL ser removidos da raiz do repositório
 - **AND** `AGENTS.md` e `openspec/config.yaml` SHALL evitar duplicar regras arquiteturais já aplicadas automaticamente pelo build, documentando o processo de promoção de falhas recorrentes de agentes para regras determinísticas.
+
+### Requirement: Elimination of Stale Root Shadow Documentation
+
+O repositório SHALL remover documentos legados duplicados ou defasados na raiz cujas informações já vivam no OpenSpec, na Wiki oficial ou nos guardrails determinísticos de build.
+
+#### Scenario: Remoção de guias legados defasados na raiz
+
+- **WHEN** a higiene documental da Fase 2 é aplicada
+- **THEN** `architecture.md` e `best_practices.md` SHALL ser removidos da raiz do repositório
+- **AND** `AGENTS.md` e `openspec/config.yaml` SHALL referenciar exclusivamente fontes vivas (`openspec/` e `docs/verification/`).
