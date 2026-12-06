@@ -138,6 +138,12 @@ public final class VerifyRuntime {
             return CheckOutcome.of(ok, res.status, "ACAO=" + (acao.isEmpty() ? "<absent>" : acao));
         });
 
+        check("auth:me-unauthenticated", "GET", baseUrl + "/v1/auth/me", "401 + access-token error", () -> {
+            final ResponseBox res = send("GET", baseUrl + "/v1/auth/me", null, Map.of());
+            final boolean ok = res.status == 401 && res.body.contains("\"access-token\"");
+            return CheckOutcome.of(ok, res.status, "hasAccessTokenError=" + res.body.contains("\"access-token\""));
+        });
+
         final CookieSession session = new CookieSession();
 
         check("auth:login-cookie-only", "POST", baseUrl + "/v1/auth/login", "200 + HttpOnly cookies, no body tokens", () -> {
@@ -158,17 +164,36 @@ public final class VerifyRuntime {
             );
         });
 
-        final String rotatedRefreshBeforeLogout;
+        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + test_user@example.com", () -> {
+            final String cookieHeader = "access_token=" + session.get("access_token");
+            final ResponseBox res = send("GET", baseUrl + "/v1/auth/me", null, Map.of("Cookie", cookieHeader));
+            final boolean hasEmail = res.body.contains("\"test_user@example.com\"");
+            final boolean hasProfiles = res.body.contains("\"profiles\"");
+            final boolean ok = res.status == 200 && hasEmail && hasProfiles;
+            return CheckOutcome.of(ok, res.status, "emailMatched=" + hasEmail + ", hasProfiles=" + hasProfiles);
+        });
+
         final String[] revokedTokenHolder = new String[1];
 
         check("auth:refresh-204-rotates-cookies", "POST", baseUrl + "/v1/auth/refresh", "204 + empty body + rotated cookies", () -> {
-            final String cookieHeader = "refresh_token=" + session.get("refresh_token");
+            final String previousRefresh = session.get("refresh_token");
+            final String cookieHeader = "refresh_token=" + previousRefresh;
             final ResponseBox res = postJson(baseUrl + "/v1/auth/refresh", "", cookieHeader);
             final List<String> setCookies = res.headers("set-cookie");
-            session.capture(setCookies);
-            revokedTokenHolder[0] = session.get("refresh_token");
+            final CookieSession refreshedCookies = new CookieSession();
+            refreshedCookies.capture(setCookies);
+            final boolean hasHttpOnly = hasCookieWithAttribute(setCookies, "access_token", "httponly")
+                && hasCookieWithAttribute(setCookies, "refresh_token", "httponly");
+            final String nextRefresh = refreshedCookies.get("refresh_token");
+            final boolean rotated = refreshedCookies.has("access_token")
+                && refreshedCookies.has("refresh_token")
+                && hasHttpOnly
+                && !nextRefresh.equals(previousRefresh);
+            if (rotated) {
+                session.capture(setCookies);
+            }
+            revokedTokenHolder[0] = nextRefresh;
             final boolean emptyBody = res.body.isBlank();
-            final boolean rotated = session.has("access_token") && session.has("refresh_token");
             final boolean ok = res.status == 204 && emptyBody && rotated;
             return CheckOutcome.of(ok, res.status, "emptyBody=" + emptyBody + ", rotatedCookies=" + rotated);
         });
@@ -182,13 +207,14 @@ public final class VerifyRuntime {
             return CheckOutcome.of(
                 ok,
                 res.status,
-                "expiredCookies=" + expired + (expired ? "" : ", setCookies=" + setCookies)
+                "expiredCookies=" + expired
+                    + (expired ? "" : ", setCookies=" + sanitizeSetCookies(setCookies))
             );
         });
 
-        rotatedRefreshBeforeLogout = revokedTokenHolder[0];
+        final String rotatedRefreshBeforeLogout = revokedTokenHolder[0];
         check("auth:revoked-refresh-rejected", "POST", baseUrl + "/v1/auth/refresh", "401 via Redis blocklist", () -> {
-            final String cookieHeader = rotatedRefreshBeforeLogout == null
+            final String cookieHeader = rotatedRefreshBeforeLogout == null || rotatedRefreshBeforeLogout.isBlank()
                 ? ""
                 : "refresh_token=" + rotatedRefreshBeforeLogout;
             final ResponseBox res = postJson(baseUrl + "/v1/auth/refresh", "", cookieHeader);
@@ -223,7 +249,7 @@ public final class VerifyRuntime {
             if (register.status != 201) {
                 return CheckOutcome.of(false, register.status, "registro falhou para " + email);
             }
-            final boolean delivered = waitForWireMockGateway();
+            final boolean delivered = waitForWireMockGateway(email);
             return CheckOutcome.of(delivered, register.status, "email=" + email + ", wiremockGatewayCaptured=" + delivered);
         });
     }
@@ -247,19 +273,20 @@ public final class VerifyRuntime {
             return CheckOutcome.of(matches, res.status, "matchedId=" + matches);
         });
 
+        final CookieSession[] sessionHolder = new CookieSession[1];
         check("pets:v2-create-forbidden-for-user-role", "POST", baseUrl + "/v2/pets/register", "403", () -> {
             final CookieSession session = loginAs("test_user@example.com", "Buddy@123");
             if (!session.has("access_token")) {
                 return CheckOutcome.of(false, 401, "falha ao autenticar test_user");
             }
-            try {
-                final String payload = "{\"name\":\"ThorRuntime\",\"species\":\"DOG\",\"gender\":\"MALE\"}";
-                final ResponseBox res = postJson(baseUrl + "/v2/pets/register", payload, session.toCookieHeader());
-                return CheckOutcome.of(res.status == 403, res.status, "rbacEnforced=" + (res.status == 403));
-            } finally {
-                logoutQuietly(session);
-            }
+            sessionHolder[0] = session;
+            final String payload = "{\"name\":\"ThorRuntime\",\"species\":\"DOG\",\"gender\":\"MALE\"}";
+            final ResponseBox res = postJson(baseUrl + "/v2/pets/register", payload, session.toCookieHeader());
+            return CheckOutcome.of(res.status == 403, res.status, "rbacEnforced=" + (res.status == 403));
         });
+        if (sessionHolder[0] != null) {
+            verifyLogout("pets:logout-cleanup", sessionHolder[0]);
+        }
     }
 
     private void runTerms() {
@@ -270,32 +297,36 @@ public final class VerifyRuntime {
             return CheckOutcome.of(ok, res.status, "unauthenticatedBlocked=" + ok);
         });
 
+        final CookieSession[] adminSessionHolder = new CookieSession[1];
         check("terms:active-lookup-or-admin-provision", "GET", baseUrl + "/v1/terms/active", "200", () -> {
             final ResponseBox initial = send("GET", baseUrl + "/v1/terms/active", null, Map.of());
             if (initial.status == 200 && initial.body.contains("\"versionTag\"")) {
                 return CheckOutcome.of(true, initial.status, "alreadyActive=true");
             }
+            if (initial.status != 404) {
+                return CheckOutcome.of(false, initial.status, "unexpectedInitialStatus=" + initial.status);
+            }
             final CookieSession adminSession = loginAs("test_admin_user@example.com", "Buddy@123");
             if (!adminSession.has("access_token")) {
                 return CheckOutcome.of(false, 401, "falha ao autenticar test_admin_user");
             }
-            try {
-                final String tag = "v-verify-" + Instant.now().toEpochMilli();
-                final String payload = String.format(
-                    "{\"versionTag\":\"%s\",\"content\":\"Termos locais de verificacao em runtime.\",\"isActive\":true}",
-                    tag
-                );
-                final ResponseBox created = postJson(baseUrl + "/v1/terms", payload, adminSession.toCookieHeader());
-                if (created.status != 201) {
-                    return CheckOutcome.of(false, created.status, "admin create terms failed");
-                }
-                final ResponseBox active = send("GET", baseUrl + "/v1/terms/active", null, Map.of());
-                final boolean ok = active.status == 200 && active.body.contains(tag);
-                return CheckOutcome.of(ok, active.status, "provisionedTag=" + tag);
-            } finally {
-                logoutQuietly(adminSession);
+            adminSessionHolder[0] = adminSession;
+            final String tag = "v-verify-" + Instant.now().toEpochMilli();
+            final String payload = String.format(
+                "{\"versionTag\":\"%s\",\"content\":\"Termos locais de verificacao em runtime.\",\"isActive\":true}",
+                tag
+            );
+            final ResponseBox created = postJson(baseUrl + "/v1/terms", payload, adminSession.toCookieHeader());
+            if (created.status != 201) {
+                return CheckOutcome.of(false, created.status, "admin create terms failed");
             }
+            final ResponseBox active = send("GET", baseUrl + "/v1/terms/active", null, Map.of());
+            final boolean ok = active.status == 200 && active.body.contains(tag);
+            return CheckOutcome.of(ok, active.status, "provisionedTag=" + tag);
         });
+        if (adminSessionHolder[0] != null) {
+            verifyLogout("terms:admin-logout-cleanup", adminSessionHolder[0]);
+        }
     }
 
     private CookieSession loginAs(final String email, final String password) throws IOException, InterruptedException {
@@ -308,21 +339,26 @@ public final class VerifyRuntime {
         return session;
     }
 
-    private void logoutQuietly(final CookieSession session) {
-        if (!session.has("access_token")) {
-            return;
-        }
-        try {
-            postJson(baseUrl + "/v1/auth/logout", "", session.toCookieHeader());
-        } catch (final Exception ignored) {
-            // Cleanup best-effort
-        }
+    private void verifyLogout(final String checkName, final CookieSession session) {
+        check(checkName, "POST", baseUrl + "/v1/auth/logout", "204 + expired cookies", () -> {
+            final ResponseBox res = postJson(baseUrl + "/v1/auth/logout", "", session.toCookieHeader());
+            final List<String> setCookies = res.headers("set-cookie");
+            final boolean expired = hasExpiredCookie(setCookies, "access_token")
+                && hasExpiredCookie(setCookies, "refresh_token");
+            final boolean ok = res.status == 204 && expired;
+            return CheckOutcome.of(
+                ok,
+                res.status,
+                "expiredCookies=" + expired
+                    + (expired ? "" : ", setCookies=" + sanitizeSetCookies(setCookies))
+            );
+        });
     }
 
-    private boolean waitForWireMockGateway() throws IOException, InterruptedException {
+    private boolean waitForWireMockGateway(final String expectedEmail) throws IOException, InterruptedException {
         for (int attempt = 0; attempt < 12; attempt++) {
             final ResponseBox res = send("GET", wiremockUrl + "/__admin/requests", null, Map.of());
-            if (res.status == 200 && res.body.contains("/v1/gateway")) {
+            if (res.status == 200 && res.body.contains("/v1/gateway") && res.body.contains(expectedEmail)) {
                 return true;
             }
             Thread.sleep(500);
@@ -403,6 +439,25 @@ public final class VerifyRuntime {
     private static Optional<String> extractFirstUuid(final String body) {
         final Matcher matcher = UUID_FIELD_PATTERN.matcher(body);
         return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
+    }
+
+    private static List<String> sanitizeSetCookies(final List<String> setCookieHeaders) {
+        final List<String> sanitized = new ArrayList<>(setCookieHeaders.size());
+        for (final String header : setCookieHeaders) {
+            final int semicolon = header.indexOf(';');
+            final String nameValue = semicolon >= 0 ? header.substring(0, semicolon) : header;
+            final String attributes = semicolon >= 0 ? header.substring(semicolon) : "";
+            final int equals = nameValue.indexOf('=');
+            if (equals > 0) {
+                final String name = nameValue.substring(0, equals).trim();
+                final String value = nameValue.substring(equals + 1).trim();
+                final String masked = value.isEmpty() ? "<empty>" : "<redacted>";
+                sanitized.add(name + "=" + masked + attributes);
+            } else {
+                sanitized.add("<redacted-cookie>");
+            }
+        }
+        return sanitized;
     }
 
     private static boolean hasExpiredCookie(

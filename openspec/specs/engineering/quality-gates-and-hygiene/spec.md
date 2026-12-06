@@ -46,10 +46,10 @@ O repositório SHALL permanecer livre de arquivos de rascunho ou resumos gerados
 
 ### Requirement: Elimination of Stale Root Shadow Documentation
 
-O repositório SHALL remover documentos legados duplicados ou defasados na raiz cujas informações já vivam no OpenSpec, na Wiki oficial ou nos guardrails determinísticos de build.
+O repositório SHALL remover documentos legados duplicados ou defasados na raiz cujas decisões arquiteturais e padrões vivos estejam cobertos pela Wiki oficial, pelo OpenSpec ou pelos guardrails determinísticos de build.
 
 #### Scenario: Remoção de guias legados defasados na raiz
 
 - **WHEN** a higiene documental da Fase 2 é aplicada
 - **THEN** `architecture.md` e `best_practices.md` SHALL ser removidos da raiz do repositório
-- **AND** `AGENTS.md` e `openspec/config.yaml` SHALL referenciar exclusivamente fontes vivas (`openspec/` e `docs/verification/`).
+- **AND** `AGENTS.md` e `openspec/config.yaml` SHALL referenciar apenas fontes vivas versionadas (`openspec/`, `docs/openapi/openapi.json` e `docs/verification/`).

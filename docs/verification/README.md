@@ -6,7 +6,7 @@ Catálogo vivo de jornadas de usuário e procedimento padrão para validar o `bu
 
 | Etapa | Comando / Ação | O que valida |
 |---|---|---|
-| **1. Launch** | `docker compose up -d --wait postgres redis wiremock` → `./gradlew bootRun` → `./gradlew seedLocal` | Sobe dependências locais, aplica migrações Flyway e carrega massa de teste (3 contas + 24 pets). |
+| **1. Launch** | `docker compose up -d --wait postgres redis wiremock` → `./gradlew bootRun` → *(em outro terminal, após `BuddyApplication` inicializar)* `./gradlew seedLocal` | Sobe dependências locais, aplica migrações Flyway e carrega massa de teste (3 contas + 24 pets). |
 | **2. Doctor** | `java scripts/verify/VerifyRuntime.java doctor` | Confirma `/api/actuator/health` (`UP`), `/api/v3/api-docs` (`cookieAuth`), WireMock (`/v1/gateway`) e pets seeded. |
 | **3. Drive** | `java scripts/verify/VerifyRuntime.java all` *(ou `auth`, `accounts`, `pets`, `terms`)* | Exercita contratos HTTP reais, cookies `HttpOnly`, Redis blocklist, envio `AFTER_COMMIT` no WireMock e RBAC. |
 | **4. Evidence** | Ler `build/verification/evidence.md` | Confere tabela de status esperado vs. medido, latências e saída com exit code `0`. |
