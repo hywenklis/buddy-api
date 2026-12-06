@@ -3,6 +3,7 @@ package com.buddy.api.domains.authentication.services.impl;
 import static com.buddy.api.domains.profile.enums.ProfileTypeEnum.ADMIN;
 
 import com.buddy.api.commons.exceptions.AccountUnavailableException;
+import com.buddy.api.commons.exceptions.AuthenticationException;
 import com.buddy.api.domains.authentication.dtos.AuthenticatedUser;
 import com.buddy.api.domains.authentication.dtos.CurrentAccountDto;
 import com.buddy.api.domains.authentication.services.CurrentAccountService;
@@ -25,6 +26,13 @@ public class CurrentAccountServiceImpl implements CurrentAccountService {
     @Override
     @Transactional(readOnly = true)
     public CurrentAccountDto getCurrentAccount(final AuthenticatedUser user) {
+        if (user == null) {
+            throw new AuthenticationException(
+                "Access token is missing, invalid or expired",
+                "access-token"
+            );
+        }
+
         if (user.isBlocked() || user.isDeleted()) {
             throw new AccountUnavailableException("credentials", "Account is not available");
         }
