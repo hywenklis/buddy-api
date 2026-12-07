@@ -17,7 +17,7 @@ C4Context
 
     Rel(user, buddyClient, "Interage", "HTTPS")
     Rel(buddyClient, buddyApi, "Consome endpoints REST", "HTTPS/JSON + HttpOnly Cookies")
-    Rel(buddyApi, managerService, "Dispara notificações pós-commit", "HTTPS/REST (OpenFeign)")
+    Rel(buddyApi, managerService, "Dispara notificações (AFTER_COMMIT em criação de conta/troca de senha; assíncrono direto em recuperação/verificação)", "HTTPS/REST em prod; HTTP com WireMock local (OpenFeign)")
 ```
 
 ## 2. Container Diagram
@@ -43,7 +43,7 @@ C4Container
     Rel(webApp, apiApp, "Chama API", "HTTPS/JSON")
     Rel(apiApp, database, "Lê/Escreve", "JDBC (JPA/Hibernate + Flyway)")
     Rel(apiApp, redis, "Blocklist, Cache e Rate Limit", "Redis Protocol (Lettuce / Bucket4j)")
-    Rel(apiApp, managerService, "Envia notificações assíncronas", "HTTPS/JSON (OpenFeign + Resilience4j)")
+    Rel(apiApp, managerService, "Envia notificações assíncronas", "HTTPS/JSON conforme ambiente; HTTP com WireMock local (OpenFeign + Resilience4j)")
 ```
 
 ## 3. Component Diagram (API Application)
@@ -68,7 +68,7 @@ C4Component
     Rel(commonsLayer, webLayer, "Protege borda HTTP", "JWT / CORS / Rate Limit")
     Rel(webLayer, domainLayer, "Invoca portas de serviço", "Service Interfaces")
     Rel(domainLayer, commonsLayer, "Publica eventos e usa infra", "ApplicationEvent / Blocklist / Cripto LGPD")
-    Rel(domainLayer, integrationLayer, "Dispara notificações pós-commit", "AFTER_COMMIT")
+    Rel(domainLayer, integrationLayer, "Dispara notificações (AFTER_COMMIT ou assíncrono direto)", "EmailSender / ACL")
     Rel(domainLayer, database, "Persiste e consulta", "Spring Data JPA / JDBC")
     Rel(commonsLayer, redis, "Controla sessão e taxa", "Lettuce / Bucket4j")
     Rel(integrationLayer, managerService, "Executa chamadas externas", "HTTP/REST")

@@ -23,6 +23,21 @@ public final class VerifyRuntime {
         "\"id\"\\s*:\\s*\"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\""
     );
     private static final Pattern WIREMOCK_POSITIVE_COUNT = Pattern.compile("\"count\"\\s*:\\s*[1-9]\\d*");
+    private static final Pattern ACCESS_TOKEN_ERROR_FIELD_PATTERN = Pattern.compile(
+        "\"errors\"\\s*:\\s*\\[[^\\]]*\"field\"\\s*:\\s*\"access-token\""
+    );
+    private static final Pattern ACCOUNT_ID_UUID_PATTERN = Pattern.compile(
+        "\"accountId\"\\s*:\\s*\"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\""
+    );
+    private static final Pattern TEST_USER_EMAIL_PATTERN = Pattern.compile(
+        "\"email\"\\s*:\\s*\"test_user@example\\.com\""
+    );
+    private static final Pattern IS_VERIFIED_TRUE_PATTERN = Pattern.compile(
+        "\"isVerified\"\\s*:\\s*true\\b"
+    );
+    private static final Pattern PROFILES_ARRAY_PATTERN = Pattern.compile(
+        "\"profiles\"\\s*:\\s*\\["
+    );
     private static final String DEFAULT_BASE_URL = "http://localhost:8080/api";
     private static final String DEFAULT_WIREMOCK_URL = "http://localhost:8089";
     private static final Path DEFAULT_EVIDENCE_PATH = Path.of("build", "verification", "evidence.md");
@@ -139,10 +154,11 @@ public final class VerifyRuntime {
             return CheckOutcome.of(ok, res.status, "ACAO=" + (acao.isEmpty() ? "<absent>" : acao));
         });
 
-        check("auth:me-unauthenticated", "GET", baseUrl + "/v1/auth/me", "401 + access-token error", () -> {
+        check("auth:me-unauthenticated", "GET", baseUrl + "/v1/auth/me", "401 + errors[].field=access-token", () -> {
             final ResponseBox res = send("GET", baseUrl + "/v1/auth/me", null, Map.of());
-            final boolean ok = res.status == 401 && res.body.contains("\"access-token\"");
-            return CheckOutcome.of(ok, res.status, "hasAccessTokenError=" + res.body.contains("\"access-token\""));
+            final boolean hasErrorField = ACCESS_TOKEN_ERROR_FIELD_PATTERN.matcher(res.body).find();
+            final boolean ok = res.status == 401 && hasErrorField;
+            return CheckOutcome.of(ok, res.status, "hasAccessTokenErrorField=" + hasErrorField);
         });
 
         final CookieSession session = new CookieSession();
@@ -165,21 +181,25 @@ public final class VerifyRuntime {
             );
         });
 
-        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + accountId/email/isVerified/profiles", () -> {
+        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + accountId UUID/email/isVerified/profiles", () -> {
             final String cookieHeader = "access_token=" + session.get("access_token");
             final ResponseBox res = send("GET", baseUrl + "/v1/auth/me", null, Map.of("Cookie", cookieHeader));
-            final boolean hasAccountId = res.body.contains("\"accountId\"");
-            final boolean hasEmail = res.body.contains("\"test_user@example.com\"");
-            final boolean hasIsVerified = res.body.contains("\"isVerified\"");
-            final boolean hasProfiles = res.body.contains("\"profiles\"");
-            final boolean ok = res.status == 200 && hasAccountId && hasEmail && hasIsVerified && hasProfiles;
+            final boolean hasAccountIdUuid = ACCOUNT_ID_UUID_PATTERN.matcher(res.body).find();
+            final boolean hasEmail = TEST_USER_EMAIL_PATTERN.matcher(res.body).find();
+            final boolean hasIsVerifiedTrue = IS_VERIFIED_TRUE_PATTERN.matcher(res.body).find();
+            final boolean hasProfilesArray = PROFILES_ARRAY_PATTERN.matcher(res.body).find();
+            final boolean ok = res.status == 200
+                && hasAccountIdUuid
+                && hasEmail
+                && hasIsVerifiedTrue
+                && hasProfilesArray;
             return CheckOutcome.of(
                 ok,
                 res.status,
-                "accountId=" + hasAccountId
+                "accountIdUuid=" + hasAccountIdUuid
                     + ", emailMatched=" + hasEmail
-                    + ", isVerified=" + hasIsVerified
-                    + ", hasProfiles=" + hasProfiles
+                    + ", isVerifiedTrue=" + hasIsVerifiedTrue
+                    + ", hasProfilesArray=" + hasProfilesArray
             );
         });
 
