@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.domains.account.dtos.AccountDto;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.domains.authentication.dtos.AuthenticatedUser;
@@ -59,6 +60,9 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private RateLimitProperties rateLimitProperties;
 
     private AccountEntity shelterAccount;
     private ProfileEntity shelterProfile;
@@ -393,6 +397,35 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
                     .contentType(APPLICATION_JSON)
                     .content(body))
                 .andExpect(status().isTooManyRequests());
+        }
+
+        @Test
+        @DisplayName("Should keep the registration limit of each shelter separate")
+        void should_keep_register_rate_limit_per_shelter() throws Exception {
+            final var body = objectMapper.writeValueAsString(CreatePetV2Request.builder()
+                .name("Zeus")
+                .species(PetSpecies.DOG)
+                .gender(PetGender.MALE)
+                .build());
+
+            for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+                mockMvc.perform(post(BASE_URL + "/register")
+                        .header(AUTHORIZATION, BEARER + shelterToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                    .andExpect(status().isCreated());
+            }
+
+            mockMvc.perform(post(BASE_URL + "/register")
+                    .header(AUTHORIZATION, BEARER + shelterToken)
+                    .contentType(APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isTooManyRequests());
+            mockMvc.perform(post(BASE_URL + "/register")
+                    .header(AUTHORIZATION, BEARER + otherToken)
+                    .contentType(APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isCreated());
         }
     }
 
@@ -787,6 +820,61 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
 
             final var updated = petV2Repository.findById(pet.getPetV2Id()).orElseThrow();
             assertThat(updated.getName()).isEqualTo("Updated Second");
+        }
+
+        @Test
+        @DisplayName("Should keep the update limit of each shelter separate")
+        void should_keep_update_rate_limit_per_shelter() throws Exception {
+            final var thirdAccount = accountRepository.save(
+                validAccountEntity().isVerified(true).build());
+            final var thirdProfile = profileRepository.save(
+                ProfileEntity.builder()
+                    .account(thirdAccount)
+                    .name("Third Shelter")
+                    .profileType(ProfileTypeEnum.SHELTER)
+                    .isDeleted(false)
+                    .build()
+            );
+            final var thirdToken = jwtUtil.generateAccessToken(
+                thirdAccount.getEmail().value(),
+                List.of("ROLE_SHELTER", "SCOPE_VERIFIED")
+            );
+            final var shelterPet = petV2Repository.save(PetV2Entity.builder()
+                .guardianProfile(shelterProfile)
+                .name("Rex")
+                .species(PetSpecies.DOG)
+                .gender(PetGender.MALE)
+                .isForAdoption(true)
+                .build());
+            final var thirdPet = petV2Repository.save(PetV2Entity.builder()
+                .guardianProfile(thirdProfile)
+                .name("Luna")
+                .species(PetSpecies.CAT)
+                .gender(PetGender.FEMALE)
+                .isForAdoption(true)
+                .build());
+            final var body = objectMapper.writeValueAsString(UpdatePetV2Request.builder()
+                .name("Updated")
+                .build());
+
+            for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+                mockMvc.perform(put(BASE_URL + "/" + shelterPet.getPetV2Id())
+                        .header(AUTHORIZATION, BEARER + shelterToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                    .andExpect(status().isOk());
+            }
+
+            mockMvc.perform(put(BASE_URL + "/" + shelterPet.getPetV2Id())
+                    .header(AUTHORIZATION, BEARER + shelterToken)
+                    .contentType(APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isTooManyRequests());
+            mockMvc.perform(put(BASE_URL + "/" + thirdPet.getPetV2Id())
+                    .header(AUTHORIZATION, BEARER + thirdToken)
+                    .contentType(APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isOk());
         }
 
         @Test

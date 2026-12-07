@@ -10,6 +10,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.integrations.IntegrationTestAbstract;
 import java.util.List;
@@ -17,11 +18,15 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @DisplayName("POST /v1/shelters/register")
 class CreateShelterControllerTest extends IntegrationTestAbstract {
 
     private static final String SHELTER_REGISTER_URL = "/v1/shelters/register";
+
+    @Autowired
+    private RateLimitProperties rateLimitProperties;
 
     private AccountEntity authenticatedAccount;
     private String accessToken;
@@ -68,6 +73,36 @@ class CreateShelterControllerTest extends IntegrationTestAbstract {
             .andExpect(status().isForbidden());
     }
 
+
+    @Test
+    @DisplayName("Should keep the registration limit of each account separate")
+    void should_keep_register_rate_limit_per_account() throws Exception {
+        final var otherAccount =
+            accountRepository.save(validAccountEntity().isVerified(true).build());
+        final var otherToken = jwtUtil.generateAccessToken(
+            otherAccount.getEmail().value(),
+            List.of("SCOPE_VERIFIED")
+        );
+
+        for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+            mockMvc.perform(post(SHELTER_REGISTER_URL)
+                    .header(AUTHORIZATION, BEARER + accessToken)
+                    .contentType(APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(createShelterRequest())))
+                .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(post(SHELTER_REGISTER_URL)
+                .header(AUTHORIZATION, BEARER + accessToken)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(createShelterRequest())))
+            .andExpect(status().isTooManyRequests());
+        mockMvc.perform(post(SHELTER_REGISTER_URL)
+                .header(AUTHORIZATION, BEARER + otherToken)
+                .contentType(APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(createShelterRequest())))
+            .andExpect(status().isCreated());
+    }
 
     @Test
     @DisplayName("Should register a new shelter successfully")
