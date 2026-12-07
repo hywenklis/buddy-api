@@ -88,3 +88,19 @@ O projeto `buddy-api` SHALL incluir o starter oficial do Flyway para Spring Boot
 
 - **WHEN** a aplicação sobe com Spring Boot `4.1.1` conectada a um banco PostgreSQL 15 sem tabelas criadas
 - **THEN** o Flyway SHALL executar automaticamente todas as migrações versionadas antes do processamento de requisições HTTP.
+
+### Requirement: Refresh Rate Limiting per User
+
+O sistema SHALL limitar `POST /v1/auth/refresh` pela operação `refreshToken` de `@RateLimited(userKey = REFRESH_TOKEN)`, com a chave escolhida conforme `engineering/rate-limiting`: o `sub` do refresh token quando a assinatura e a validade forem confirmadas e o token não estiver revogado, e o IP de quem chama nos demais casos, mesmo com um token de acesso válido.
+
+#### Scenario: Usuário que excede o limite de refresh não afeta outro usuário
+
+- **WHEN** um usuário com refresh token válido excede o limite da operação `refreshToken`
+- **THEN** o sistema SHALL responder `429 Too Many Requests` com a mensagem `Too many refresh attempts. Please wait a minute before trying again.` no campo `rateLimit`
+- **AND** outro usuário com refresh token válido SHALL continuar recebendo `204 No Content`.
+
+#### Scenario: Chamadas sem refresh token válido não consomem o limite de usuários
+
+- **WHEN** um cliente sem refresh token válido excede o limite da operação `refreshToken` pelo seu IP
+- **THEN** o sistema SHALL responder `429 Too Many Requests` a esse cliente
+- **AND** um usuário com refresh token válido SHALL continuar recebendo `204 No Content`.
