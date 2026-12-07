@@ -74,7 +74,7 @@ O sistema SHALL validar na borda da camada web a presença do token e a conformi
 
 ### Requirement: Reset Password Rate Limiting
 
-O sistema SHALL proteger o endpoint `POST /v1/accounts/password/reset` contra abuso e força bruta utilizando `@RateLimited(useIp = true, operation = "resetPassword")`.
+O sistema SHALL proteger o endpoint `POST /v1/accounts/password/reset` contra abuso e força bruta utilizando `@RateLimited(useIp = true, operation = "resetPassword")`, com a chave pelo IP de quem chama conforme `engineering/rate-limiting`, mesmo quando a chamada tem sessão.
 
 #### Scenario: Excesso de tentativas de redefinição de senha
 
