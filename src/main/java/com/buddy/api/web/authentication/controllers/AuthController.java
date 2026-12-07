@@ -52,6 +52,7 @@ public class AuthController implements AuthControllerDoc {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RateLimited(
         useIp = true,
+        userKey = RateLimited.UserKey.REFRESH_TOKEN,
         operation = "refreshToken",
         limitMessage =
             "Too many refresh attempts. Please wait a minute before trying again."

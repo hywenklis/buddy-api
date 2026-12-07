@@ -1,6 +1,7 @@
 package com.buddy.api.integrations.web.account.controller;
 
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
+import static com.buddy.api.customverifications.CustomErrorVerifications.expectManyRequestFrom;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectNotFoundFrom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -10,10 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.buddy.api.builders.account.AccountBuilder;
 import com.buddy.api.commons.configurations.cache.ForgotPasswordTokenManager;
+import com.buddy.api.commons.configurations.properties.RateLimitProperties;
 import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.integrations.IntegrationTestAbstract;
 import com.buddy.api.web.accounts.requests.ResetPasswordRequest;
+import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -50,6 +53,9 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
 
     @Autowired
     private TokenBlocklistService tokenBlocklistService;
+
+    @Autowired
+    private RateLimitProperties rateLimitProperties;
 
     private AccountEntity testUser;
 
@@ -102,6 +108,31 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
 
             org.mockito.Mockito.verify(tokenBlocklistService, org.mockito.Mockito.never())
                 .revokeAllUserTokens(org.mockito.ArgumentMatchers.any());
+        }
+
+        @Test
+        @DisplayName("Should limit reset attempts by IP even when each one carries a session")
+        void should_limit_reset_attempts_by_ip_with_sessions() throws Exception {
+            final var body = objectMapper.writeValueAsString(
+                new ResetPasswordRequest("invalid-token", NEW_PASSWORD));
+            final var otherUser = accountRepository.save(
+                AccountBuilder.validAccountEntity().build());
+
+            for (int attempt = 0; attempt < rateLimitProperties.maxAttempts(); attempt++) {
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                        .cookie(sessionCookies(testUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                    .andExpect(status().isNotFound());
+            }
+
+            expectManyRequestFrom(
+                mockMvc.perform(post(RESET_PASSWORD_URL)
+                    .cookie(sessionCookies(otherUser))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            ).forField("rateLimit",
+                "Too many password reset attempts. Please wait a minute before trying again.");
         }
 
         @Test
@@ -247,6 +278,14 @@ class ResetPasswordControllerTest extends IntegrationTestAbstract {
         }
 
 
+
+        private Cookie[] sessionCookies(final AccountEntity account) {
+            final String email = account.getEmail().value();
+            return new Cookie[] {
+                new Cookie(ACCESS_TOKEN_NAME, jwtUtil.generateAccessToken(email, List.of())),
+                new Cookie(REFRESH_TOKEN_NAME, jwtUtil.generateRefreshToken(email))
+            };
+        }
 
         private Future<Integer> submitResetRequest(
             final ExecutorService executor,
