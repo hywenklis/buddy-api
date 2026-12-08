@@ -1,5 +1,8 @@
 server:
-  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
   compression:
     enabled: true
     mime-types: [ "application/json", "application/xml", "text/xml", "text/html", "text/plain" ]
@@ -33,7 +36,6 @@ spring:
     open-in-view: true
     hibernate:
       ddl-auto: none
-      dialect: org.hibernate.dialect.PostgreSQLDialect
       cache:
         use_second_level_cache: true
         provider_class: org.hibernate.cache.jcache.JCacheRegionFactory

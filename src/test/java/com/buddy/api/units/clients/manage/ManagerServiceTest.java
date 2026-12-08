@@ -3,7 +3,6 @@ package com.buddy.api.units.clients.manage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -18,8 +17,8 @@ import com.buddy.api.integrations.clients.manager.ManagerService;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
 import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
 import com.buddy.api.units.UnitTestAbstract;
+import java.time.Duration;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -256,18 +255,17 @@ class ManagerServiceTest extends UnitTestAbstract {
 
     private void thenAssertNothingWasCached() {
         verify(valueOperations, never())
-            .set(anyString(), anyString(), anyLong(), any(TimeUnit.class));
+            .set(anyString(), anyString(), any(Duration.class));
     }
 
     private void thenAssertNewTokenWasCached(final String expectedToken,
                                              final long expectedExpiration) {
-        ArgumentCaptor<Long> expirationCaptor = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<Duration> expirationCaptor = ArgumentCaptor.forClass(Duration.class);
         verify(valueOperations, times(1)).set(
             eq(CACHE_KEY),
             eq(expectedToken),
-            expirationCaptor.capture(),
-            eq(TimeUnit.MILLISECONDS)
+            expirationCaptor.capture()
         );
-        assertThat(expirationCaptor.getValue()).isEqualTo(expectedExpiration);
+        assertThat(expirationCaptor.getValue()).isEqualTo(Duration.ofMillis(expectedExpiration));
     }
 }
