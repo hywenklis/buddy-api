@@ -41,7 +41,7 @@ configurations {
 ext {
     springCloudVersion = "2026.0.0"
     mapstructVersion = "1.6.3"
-    springdocOpenApiVersion = "3.2.1"
+    springdocOpenApiVersion = "3.1.0"
     springHateoasVersion = "3.2.0"
     commonsLang3Version = "3.22.0"
     lombokVersion= "1.18.48"
