@@ -165,7 +165,7 @@
           "size" : {
             "description" : "Size in centimeters",
             "example" : 45.5,
-            "minimum" : 0,
+            "exclusiveMinimum" : 0,
             "type" : "number"
           },
           "species" : {
@@ -183,7 +183,7 @@
           "weight" : {
             "description" : "Weight in kilograms",
             "example" : 14.2,
-            "minimum" : 0,
+            "exclusiveMinimum" : 0,
             "type" : "number"
           }
         },
@@ -252,6 +252,9 @@
       },
       "EntityModelPetParamsResponse" : {
         "properties" : {
+          "_links" : {
+            "$ref" : "#/components/schemas/Links"
+          },
           "avatar" : {
             "type" : "string"
           },
@@ -272,12 +275,6 @@
           "images" : {
             "items" : {
               "$ref" : "#/components/schemas/PetImageResponse"
-            },
-            "type" : "array"
-          },
-          "links" : {
-            "items" : {
-              "$ref" : "#/components/schemas/Link"
             },
             "type" : "array"
           },
@@ -363,17 +360,14 @@
           "hreflang" : {
             "type" : "string"
           },
-          "media" : {
-            "type" : "string"
-          },
           "name" : {
             "type" : "string"
           },
           "profile" : {
             "type" : "string"
           },
-          "rel" : {
-            "type" : "string"
+          "templated" : {
+            "type" : "boolean"
           },
           "title" : {
             "type" : "string"
@@ -381,6 +375,12 @@
           "type" : {
             "type" : "string"
           }
+        },
+        "type" : "object"
+      },
+      "Links" : {
+        "additionalProperties" : {
+          "$ref" : "#/components/schemas/Link"
         },
         "type" : "object"
       },
@@ -462,17 +462,19 @@
       },
       "PagedModelEntityModelPetParamsResponse" : {
         "properties" : {
-          "content" : {
-            "items" : {
-              "$ref" : "#/components/schemas/EntityModelPetParamsResponse"
+          "_embedded" : {
+            "properties" : {
+              "pets" : {
+                "items" : {
+                  "$ref" : "#/components/schemas/EntityModelPetParamsResponse"
+                },
+                "type" : "array"
+              }
             },
-            "type" : "array"
+            "type" : "object"
           },
-          "links" : {
-            "items" : {
-              "$ref" : "#/components/schemas/Link"
-            },
-            "type" : "array"
+          "_links" : {
+            "$ref" : "#/components/schemas/Links"
           },
           "page" : {
             "$ref" : "#/components/schemas/PageMetadata"
@@ -1042,7 +1044,7 @@
           "size" : {
             "description" : "Size in centimeters",
             "example" : 48.0,
-            "minimum" : 0,
+            "exclusiveMinimum" : 0,
             "type" : "number"
           },
           "species" : {
@@ -1060,7 +1062,7 @@
           "weight" : {
             "description" : "Weight in kilograms",
             "example" : 15.0,
-            "minimum" : 0,
+            "exclusiveMinimum" : 0,
             "type" : "number"
           }
         },
