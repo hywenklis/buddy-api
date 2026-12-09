@@ -6,10 +6,10 @@ import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
 import com.buddy.api.integrations.clients.manager.request.ManagerEmailContent;
 import com.buddy.api.integrations.clients.manager.request.ManagerGatewayRequest;
 import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -106,8 +106,7 @@ public class ManagerService {
             redisTemplate.opsForValue().set(
                 MANAGER_API_TOKEN_CACHE_KEY,
                 newToken,
-                expiresInMillis,
-                TimeUnit.MILLISECONDS
+                Duration.ofMillis(expiresInMillis)
             );
             log.info(
                 "Successfully authenticated with Manager API and cached the new token in Redis."

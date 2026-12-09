@@ -5,11 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.buddy.api.integrations.IntegrationTestAbstract;
-import com.fasterxml.jackson.core.util.DefaultIndenter;
-import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +13,11 @@ import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.util.DefaultIndenter;
+import tools.jackson.core.util.DefaultPrettyPrinter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayName("OpenAPI Contract — Deterministic Snapshot Verification")
 class OpenApiContractIntegrationTest extends IntegrationTestAbstract {
@@ -42,7 +42,8 @@ class OpenApiContractIntegrationTest extends IntegrationTestAbstract {
         final var printer = new DefaultPrettyPrinter()
             .withArrayIndenter(new DefaultIndenter("  ", "\n"))
             .withObjectIndenter(new DefaultIndenter("  ", "\n"));
-        final var rendered = objectMapper.writer(printer)
+        final var rendered = objectMapper.writer()
+            .with(printer)
             .writeValueAsString(normalized)
             .replace("\r\n", "\n")
             + "\n";
@@ -89,7 +90,7 @@ class OpenApiContractIntegrationTest extends IntegrationTestAbstract {
             for (final JsonNode server : servers) {
                 if (server instanceof ObjectNode serverObject && serverObject.has("url")) {
                     final var normalizedUrl = serverObject.get("url")
-                        .asText()
+                        .asString()
                         .replaceFirst("^http://localhost:\\d+", "http://localhost");
                     serverObject.put("url", normalizedUrl);
                 }
@@ -101,8 +102,7 @@ class OpenApiContractIntegrationTest extends IntegrationTestAbstract {
     private JsonNode sortJsonKeys(final JsonNode node) {
         if (node instanceof ObjectNode objectNode) {
             final var sorted = objectMapper.createObjectNode();
-            final List<String> fieldNames = new ArrayList<>();
-            objectNode.fieldNames().forEachRemaining(fieldNames::add);
+            final List<String> fieldNames = new ArrayList<>(objectNode.propertyNames());
             Collections.sort(fieldNames);
             for (final String fieldName : fieldNames) {
                 sorted.set(fieldName, sortJsonKeys(objectNode.get(fieldName)));

@@ -6,9 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.buddy.api.builders.terms.TermsBuilder;
 import com.buddy.api.commons.configurations.cache.CacheConfig;
 import com.buddy.api.domains.terms.dtos.TermsVersionDto;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 class CacheConfigTest {
 
@@ -63,7 +62,7 @@ class CacheConfigTest {
 
     @Test
     @DisplayName("Should reject unexpected types in terms cache values")
-    void should_reject_unexpected_types_in_terms_values() throws Exception {
+    void should_reject_unexpected_types_in_terms_values() {
         RedisSerializer<TermsVersionDto> serializer = cacheConfig.termsSerializer(objectMapper());
         byte[] unexpectedType = objectMapper().writeValueAsBytes(
             java.util.Map.of("@class", "com.buddy.api.domains.account.dtos.AccountDto"));
@@ -73,9 +72,6 @@ class CacheConfigTest {
     }
 
     private ObjectMapper objectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        return objectMapper;
+        return JsonMapper.builder().build();
     }
 }
