@@ -26,6 +26,7 @@ context: |
 
   Quality gates automatizados (não duplicar como prosa):
   - `./gradlew build` valida: ArchUnit (`src/test/java/com/buddy/api/architecture/` — isolamento de repositories DDD, isolamento da camada `web`, disciplina de `record`), `OpenApiContractIntegrationTest` (`docs/openapi/openapi.json`), Checkstyle 13.3.0 (`maxWarnings = 0`), `checkTestComments` (zero comentários em `src/test/java`), SpotBugs (`Effort.MAX`, `Confidence.HIGH`, FindSecBugs) e PMD 7.22.0.
+  - Verificação em runtime local usa o Feature Map em `docs/verification/` e o driver `scripts/verify/VerifyRuntime.java` contra `compose.yml` + `./gradlew seedLocal`.
   - CI (`validate_pr`) executa ainda `openspec validate --specs --strict`, `oasdiff` (breaking changes contra `docs/openapi/openapi.json` da branch base), CodeQL e Dependency Review; actions no GitHub devem permanecer pinadas por commit SHA com `permissions: read-all` e `persist-credentials: false`.
 
   Convenções de testes:

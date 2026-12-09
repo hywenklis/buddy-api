@@ -15,7 +15,7 @@ Este repositório adota exclusivamente o **OpenSpec (`openspec/`)** como fluxo p
 2. **Propor** (`openspec propose`): criar `proposal.md`, delta `specs/`, `design.md` e `tasks.md` sob `openspec/changes/<nome-kebab-case>/` (sem editar código de produção nesta etapa).
 3. **Revisar**: validar o plano com o mantenedor antes de implementar.
 4. **Implementar** (`openspec apply`): executar as tasks em ordem, mantendo os checkboxes atualizados.
-5. **Validar Quality Gate**: rodar `./gradlew build` (ArchUnit, `OpenApiContractIntegrationTest`, testes unitários/integração, Checkstyle, `checkTestComments`, SpotBugs e PMD devem passar com 0 falhas/warnings). Se uma mudança de contrato HTTP for intencional, regenerar `docs/openapi/openapi.json` com `./gradlew test --tests "*OpenApiContractIntegrationTest" -Dopenapi.update=true` e revisar o diff no PR.
+5. **Validar Quality Gate**: rodar `./gradlew build` (ArchUnit, `OpenApiContractIntegrationTest`, testes unitários/integração, Checkstyle, `checkTestComments`, SpotBugs e PMD devem passar com 0 falhas/warnings). Se uma mudança de contrato HTTP for intencional, regenerar `docs/openapi/openapi.json` com `./gradlew test --tests "*OpenApiContractIntegrationTest" -Dopenapi.update=true` e revisar o diff no PR. Para mudanças em rotas HTTP, autenticação/cookies, Redis, CORS, migrações ou integrações, executar também a verificação em runtime descrita em [docs/verification/README.md](docs/verification/README.md) (`java scripts/verify/VerifyRuntime.java all`).
 6. **Arquivar** (`openspec archive`): sincronizar delta specs para `openspec/specs/`, rodar `openspec validate --specs --strict` e mover a change para `openspec/changes/archive/`.
 
 ## Setup Local para Contribuidores

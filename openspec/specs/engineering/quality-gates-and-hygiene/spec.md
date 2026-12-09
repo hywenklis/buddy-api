@@ -43,3 +43,14 @@ O repositório SHALL permanecer livre de arquivos de rascunho ou resumos gerados
 - **WHEN** a higiene do repositório é aplicada
 - **THEN** `scratch.java` e `WIKI_SUMMARY.md` SHALL ser removidos da raiz do repositório
 - **AND** `AGENTS.md` e `openspec/config.yaml` SHALL evitar duplicar regras arquiteturais já aplicadas automaticamente pelo build, documentando o processo de promoção de falhas recorrentes de agentes para regras determinísticas.
+
+### Requirement: Elimination of Stale Root Shadow Documentation
+
+O repositório SHALL remover documentos legados duplicados ou defasados na raiz cujas decisões arquiteturais, diagramas e padrões vivos estejam preservados em fontes versionadas do repositório (`openspec/`, `docs/`) ou nos guardrails determinísticos de build.
+
+#### Scenario: Remoção de guias legados defasados na raiz
+
+- **WHEN** a higiene documental da Fase 2 é aplicada
+- **THEN** `architecture.md` e `best_practices.md` SHALL ser removidos da raiz do repositório
+- **AND** os três diagramas Mermaid C4 do antigo `architecture.md` (Context, Container e Component) SHALL ser preservados e atualizados em `docs/architecture/c4-diagrams.md`
+- **AND** `AGENTS.md` e `openspec/config.yaml` SHALL referenciar apenas fontes vivas versionadas do repositório (como `openspec/`, `docs/openapi/openapi.json`, `docs/architecture/` e `docs/verification/`).
