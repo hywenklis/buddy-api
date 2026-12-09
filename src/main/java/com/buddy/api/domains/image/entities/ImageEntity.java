@@ -95,7 +95,7 @@ public class ImageEntity {
                 "'image' must be linked to exactly one of 'profile' or 'petV2', "
                     + "not both or neither.",
                 "image",
-                HttpStatus.UNPROCESSABLE_ENTITY,
+                HttpStatus.UNPROCESSABLE_CONTENT,
                 null
             );
         }

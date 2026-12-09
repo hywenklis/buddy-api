@@ -72,7 +72,8 @@ O sistema SHALL expor `POST /v1/accounts/verifications/confirm` como endpoint p�
 #### Scenario: Excesso de tentativas de confirmação de e-mail
 
 - **WHEN** um cliente excede o limite de requisições da operação `verificationConfirm` em `POST /v1/accounts/verifications/confirm`
-- **THEN** o sistema SHALL rejeitar a chamada com `429 Too Many Requests`.
+- **THEN** o sistema SHALL rejeitar a chamada com `429 Too Many Requests`
+- **AND** a chave do limite SHALL ser o IP de quem chama, conforme `engineering/rate-limiting`, mesmo quando a chamada tem sessão.
 
 ### Requirement: Only the Most Recent Verification Link Is Valid
 
