@@ -26,8 +26,10 @@ public final class VerifyRuntime {
     private static final Pattern ACCESS_TOKEN_ERROR_FIELD_PATTERN = Pattern.compile(
         "\"errors\"\\s*:\\s*\\[[^\\]]*\"field\"\\s*:\\s*\"access-token\""
     );
-    private static final Pattern ACCOUNT_ID_UUID_PATTERN = Pattern.compile(
-        "\"accountId\"\\s*:\\s*\"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\""
+    private static final String SEED_TEST_USER_ACCOUNT_ID = "5eed0000-0000-4000-8000-000000000003";
+    private static final Pattern TEST_USER_ACCOUNT_ID_PATTERN = Pattern.compile(
+        "\"accountId\"\\s*:\\s*\"" + Pattern.quote(SEED_TEST_USER_ACCOUNT_ID) + "\"",
+        Pattern.CASE_INSENSITIVE
     );
     private static final Pattern TEST_USER_EMAIL_PATTERN = Pattern.compile(
         "\"email\"\\s*:\\s*\"test_user@example\\.com\""
@@ -181,22 +183,22 @@ public final class VerifyRuntime {
             );
         });
 
-        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + accountId UUID/email/isVerified/profiles", () -> {
+        check("auth:me-authenticated", "GET", baseUrl + "/v1/auth/me", "200 + seeded accountId/email/isVerified=true/profiles", () -> {
             final String cookieHeader = "access_token=" + session.get("access_token");
             final ResponseBox res = send("GET", baseUrl + "/v1/auth/me", null, Map.of("Cookie", cookieHeader));
-            final boolean hasAccountIdUuid = ACCOUNT_ID_UUID_PATTERN.matcher(res.body).find();
+            final boolean hasSeededAccountId = TEST_USER_ACCOUNT_ID_PATTERN.matcher(res.body).find();
             final boolean hasEmail = TEST_USER_EMAIL_PATTERN.matcher(res.body).find();
             final boolean hasIsVerifiedTrue = IS_VERIFIED_TRUE_PATTERN.matcher(res.body).find();
             final boolean hasProfilesArray = PROFILES_ARRAY_PATTERN.matcher(res.body).find();
             final boolean ok = res.status == 200
-                && hasAccountIdUuid
+                && hasSeededAccountId
                 && hasEmail
                 && hasIsVerifiedTrue
                 && hasProfilesArray;
             return CheckOutcome.of(
                 ok,
                 res.status,
-                "accountIdUuid=" + hasAccountIdUuid
+                "accountIdMatched=" + hasSeededAccountId
                     + ", emailMatched=" + hasEmail
                     + ", isVerifiedTrue=" + hasIsVerifiedTrue
                     + ", hasProfilesArray=" + hasProfilesArray

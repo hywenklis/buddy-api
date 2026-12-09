@@ -10,7 +10,7 @@
    - `POST /api/v1/auth/login` com `test_user@example.com` / `Buddy@123` → `200`.
    - Corpo JSON contém `profiles` e **não** contém `accessToken` nem `refreshToken`.
    - Headers `Set-Cookie` definem `access_token` e `refresh_token` com `HttpOnly`.
-   - `GET /api/v1/auth/me` com `Cookie: access_token=<token>` → `200` retornando `accountId`, `email`, `isVerified` e `profiles`.
+   - `GET /api/v1/auth/me` com `Cookie: access_token=<token>` → `200` validando `accountId` (`5eed0000-0000-4000-8000-000000000003`), `email` (`test_user@example.com`), `isVerified: true` e o array `profiles`.
 4. **Refresh com rotação real de cookies (`204 No Content`)**:
    - `POST /api/v1/auth/refresh` enviando `Cookie: refresh_token=<token>` → `204` com corpo vazio e novos headers `Set-Cookie` (`access_token` e `refresh_token` com `HttpOnly`, e novo `refresh_token` distinto do anterior).
 5. **Logout e revogação na blocklist Redis**:
