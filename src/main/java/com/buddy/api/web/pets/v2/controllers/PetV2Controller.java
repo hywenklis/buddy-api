@@ -49,6 +49,7 @@ public class PetV2Controller implements PetV2ControllerDoc {
     @PreAuthorize("hasRole('SHELTER') and hasAuthority('SCOPE_VERIFIED')")
     @RateLimited(
         useIp = true,
+        userKey = RateLimited.UserKey.AUTHENTICATED_USER,
         operation = "createPetV2",
         limitMessage =
             "Too many pet registration requests. Please wait a minute before trying again."
@@ -102,6 +103,7 @@ public class PetV2Controller implements PetV2ControllerDoc {
     @PreAuthorize("(hasRole('SHELTER') or hasRole('ADMIN')) and hasAuthority('SCOPE_VERIFIED')")
     @RateLimited(
         useIp = true,
+        userKey = RateLimited.UserKey.AUTHENTICATED_USER,
         operation = "updatePetV2",
         limitMessage =
             "Too many pet update requests. Please wait a minute before trying again."

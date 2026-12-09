@@ -20,7 +20,6 @@ class AccountBlockReasonEntityTest extends IntegrationTestAbstract {
     @Test
     @DisplayName("Should persist and retrieve deletionDate via deletion_date column mapping")
     void should_persist_and_retrieve_deletion_date() {
-        // Arrange
         final var account = validAccountEntity().build();
         accountRepository.save(account);
 
@@ -33,11 +32,9 @@ class AccountBlockReasonEntityTest extends IntegrationTestAbstract {
             .deletionDate(expectedDeletionDate)
             .build();
 
-        // Act
         final var saved = accountBlockReasonRepository.save(blockReason);
         final var found = accountBlockReasonRepository.findById(saved.getAccountBlockReasonId());
 
-        // Assert
         assertThat(found).isPresent();
         assertThat(found.get().getDeletionDate())
             .isNotNull()
@@ -47,7 +44,6 @@ class AccountBlockReasonEntityTest extends IntegrationTestAbstract {
     @Test
     @DisplayName("Should persist AccountBlockReasonEntity with null deletionDate when not provided")
     void should_persist_with_null_deletion_date() {
-        // Arrange
         final var account = validAccountEntity().build();
         accountRepository.save(account);
 
@@ -58,11 +54,9 @@ class AccountBlockReasonEntityTest extends IntegrationTestAbstract {
             .deletionDate(null)
             .build();
 
-        // Act
         final var saved = accountBlockReasonRepository.save(blockReason);
         final var found = accountBlockReasonRepository.findById(saved.getAccountBlockReasonId());
 
-        // Assert
         assertThat(found).isPresent();
         assertThat(found.get().getDeletionDate()).isNull();
     }

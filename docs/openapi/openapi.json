@@ -1,0 +1,2203 @@
+{
+  "components" : {
+    "schemas" : {
+      "AcceptedSuccessResponse" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AccountRequest" : {
+        "properties" : {
+          "email" : {
+            "description" : "Account email",
+            "example" : "account@email.com",
+            "format" : "email",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "password" : {
+            "description" : "Account password",
+            "example" : "password",
+            "maxLength" : 16,
+            "minLength" : 6,
+            "type" : "string"
+          },
+          "phoneNumber" : {
+            "description" : "Account phoneNumber",
+            "example" : "000000000",
+            "maxLength" : 20,
+            "minLength" : 4,
+            "pattern" : "^\\d+$",
+            "type" : "string"
+          },
+          "termsOfUserConsent" : {
+            "description" : "Account acceptance of the terms of user",
+            "example" : true,
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "email",
+          "password",
+          "termsOfUserConsent"
+        ],
+        "type" : "object"
+      },
+      "AuthRequest" : {
+        "properties" : {
+          "email" : {
+            "description" : "Account email",
+            "example" : "account@email.com",
+            "format" : "email",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "password" : {
+            "description" : "Account password",
+            "example" : "password",
+            "maxLength" : 16,
+            "minLength" : 6,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "password"
+        ],
+        "type" : "object"
+      },
+      "AuthResponse" : {
+        "properties" : {
+          "profiles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProfileResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "ChangePasswordRequest" : {
+        "properties" : {
+          "currentPassword" : {
+            "description" : "Current password",
+            "example" : "oldPassword123",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "newPassword" : {
+            "description" : "New password",
+            "example" : "NewPassword123!",
+            "maxLength" : 16,
+            "minLength" : 6,
+            "pattern" : "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{6,16}$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type" : "object"
+      },
+      "ConfirmEmailRequest" : {
+        "properties" : {
+          "token" : {
+            "minLength" : 1,
+            "pattern" : "^[0-9a-fA-F\\-]{36}$",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "token"
+        ],
+        "type" : "object"
+      },
+      "CreatePetV2Request" : {
+        "description" : "Payload for registering a new pet (V2)",
+        "properties" : {
+          "approximateAge" : {
+            "description" : "Estimated age in years",
+            "example" : 2,
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "description" : {
+            "description" : "Description of the pet",
+            "example" : "Friendly and vaccinated dog.",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "gender" : {
+            "description" : "MALE, FEMALE, UNDEFINED",
+            "enum" : [
+              "MALE",
+              "FEMALE",
+              "UNDEFINED"
+            ],
+            "example" : "MALE",
+            "type" : "string"
+          },
+          "isForAdoption" : {
+            "description" : "Indicates whether the pet is available for adoption",
+            "example" : true,
+            "type" : "boolean"
+          },
+          "isNeutered" : {
+            "description" : "Indicates whether the pet is neutered",
+            "example" : true,
+            "type" : "boolean"
+          },
+          "name" : {
+            "description" : "Name of the pet",
+            "example" : "Thor",
+            "maxLength" : 100,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "size" : {
+            "description" : "Size in centimeters",
+            "example" : 45.5,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "species" : {
+            "description" : "CAT, DOG, BIRD, REPTILE, FISH",
+            "enum" : [
+              "CAT",
+              "DOG",
+              "BIRD",
+              "REPTILE",
+              "FISH"
+            ],
+            "example" : "DOG",
+            "type" : "string"
+          },
+          "weight" : {
+            "description" : "Weight in kilograms",
+            "example" : 14.2,
+            "minimum" : 0,
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "gender",
+          "name",
+          "species"
+        ],
+        "type" : "object"
+      },
+      "CreateTermsVersionRequest" : {
+        "properties" : {
+          "content" : {
+            "description" : "Full terms of use text",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "isActive" : {
+            "description" : "Whether this version should be active immediately",
+            "example" : true,
+            "type" : "boolean"
+          },
+          "versionTag" : {
+            "description" : "Unique version identifier",
+            "example" : "v3.0",
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "content",
+          "isActive",
+          "versionTag"
+        ],
+        "type" : "object"
+      },
+      "CreatedSuccessResponse" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CurrentAccountResponse" : {
+        "properties" : {
+          "accountId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "isVerified" : {
+            "type" : "boolean"
+          },
+          "profiles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProfileResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "EntityModelPetParamsResponse" : {
+        "properties" : {
+          "avatar" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "images" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PetImageResponse"
+            },
+            "type" : "array"
+          },
+          "links" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            },
+            "type" : "array"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "shelterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "shelterResponseCompact" : {
+            "$ref" : "#/components/schemas/ShelterResponseCompact"
+          },
+          "specie" : {
+            "type" : "string"
+          },
+          "weight" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "ErrorDetails" : {
+        "properties" : {
+          "errorCode" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "httpStatus" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ErrorResponse" : {
+        "properties" : {
+          "errors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ErrorDetails"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "ForgotPasswordRequest" : {
+        "properties" : {
+          "email" : {
+            "description" : "Account email for password recovery",
+            "example" : "user@email.com",
+            "format" : "email",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email"
+        ],
+        "type" : "object"
+      },
+      "Link" : {
+        "properties" : {
+          "deprecation" : {
+            "type" : "string"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "hreflang" : {
+            "type" : "string"
+          },
+          "media" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profile" : {
+            "type" : "string"
+          },
+          "rel" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PageMetadata" : {
+        "properties" : {
+          "number" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponse" : {
+        "properties" : {
+          "content" : {
+            "items" : { },
+            "type" : "array"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "isFirst" : {
+            "type" : "boolean"
+          },
+          "isLast" : {
+            "type" : "boolean"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Pageable" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "sort" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PagedModelEntityModelPetParamsResponse" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EntityModelPetParamsResponse"
+            },
+            "type" : "array"
+          },
+          "links" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMetadata"
+          }
+        },
+        "type" : "object"
+      },
+      "PetImageRequest" : {
+        "properties" : {
+          "imageUrl" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PetImageResponse" : {
+        "properties" : {
+          "imageUrl" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PetRequest" : {
+        "properties" : {
+          "avatar" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "description" : "Birth date of the pet",
+            "example" : "2021-01-01",
+            "format" : "date",
+            "type" : "string"
+          },
+          "description" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "gender" : {
+            "description" : "Gender of the pet",
+            "example" : "Macho, Fêmea",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "images" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PetImageRequest"
+            },
+            "type" : "array"
+          },
+          "location" : {
+            "description" : "Location of the pet",
+            "example" : "Maceió, Alagoas",
+            "pattern" : "^[a-zA-Z,\\s]+$",
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Name of the pet",
+            "example" : "Buddy",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "shelterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "specie" : {
+            "description" : "Species of the pet",
+            "example" : "Cachorro, Gato, Pássaro, Peixe, Réptil",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "weight" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "description",
+          "gender",
+          "name",
+          "shelterId",
+          "specie",
+          "weight"
+        ],
+        "type" : "object"
+      },
+      "PetSearchCriteriaRequest" : {
+        "description" : "Search criteria for filtering pets",
+        "properties" : {
+          "ageRange" : {
+            "description" : "Age range of the pet",
+            "example" : "0-1 ano, 1-2 anos, 2-3 anos, 3-5 anos, 5-10 anos, 10+ anos",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "birthDate" : {
+            "description" : "Birth date of the pet",
+            "example" : "2021-01-01",
+            "format" : "date",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "description" : {
+            "description" : "Description of the pet",
+            "example" : "A friendly dog",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "gender" : {
+            "description" : "Gender of the pet",
+            "example" : "Macho, Fêmea",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "id" : {
+            "description" : "Pet ID",
+            "example" : "123e4567-e89b-12d3-a456-426614174000",
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "location" : {
+            "description" : "Location of the pet",
+            "example" : "Maceió, Alagoas",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "description" : "Name of the pet",
+            "example" : "Buddy",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "shelterId" : {
+            "description" : "Shelter ID",
+            "example" : "123e4567-e89b-12d3-a456-426614174001",
+            "format" : "uuid",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "species" : {
+            "description" : "Species of the pet",
+            "example" : "Cachorro, Gato, Pássaro, Peixe, Réptil",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "weightRange" : {
+            "description" : "Weight range of the pet",
+            "example" : "0-5 kg, 5-10 kg, 10-20 kg, 20-30 kg, 30+ kg",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "PetV2ImageResponse" : {
+        "description" : "Image associated with a pet",
+        "properties" : {
+          "displayOrder" : {
+            "example" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "example" : "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "url" : {
+            "example" : "https://cdn.buddy.com/images/pets/thor-1.jpg",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PetV2Response" : {
+        "description" : "Detailed pet response (V2)",
+        "properties" : {
+          "ageReportDate" : {
+            "example" : "2026-08-27",
+            "format" : "date",
+            "type" : "string"
+          },
+          "approximateAge" : {
+            "example" : 2,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "coverImageUrl" : {
+            "example" : "https://cdn.buddy.com/images/pets/thor-cover.jpg",
+            "type" : "string"
+          },
+          "creationDate" : {
+            "example" : "2026-08-27T19:00:00",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "example" : "Friendly and vaccinated dog.",
+            "type" : "string"
+          },
+          "gender" : {
+            "enum" : [
+              "MALE",
+              "FEMALE",
+              "UNDEFINED"
+            ],
+            "example" : "MALE",
+            "type" : "string"
+          },
+          "guardianProfileId" : {
+            "example" : "550e8400-e29b-41d4-a716-446655440000",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "example" : "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "images" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PetV2ImageResponse"
+            },
+            "type" : "array"
+          },
+          "isForAdoption" : {
+            "example" : true,
+            "type" : "boolean"
+          },
+          "isNeutered" : {
+            "example" : true,
+            "type" : "boolean"
+          },
+          "name" : {
+            "example" : "Thor",
+            "type" : "string"
+          },
+          "size" : {
+            "example" : 45.5,
+            "type" : "number"
+          },
+          "species" : {
+            "enum" : [
+              "CAT",
+              "DOG",
+              "BIRD",
+              "REPTILE",
+              "FISH"
+            ],
+            "example" : "DOG",
+            "type" : "string"
+          },
+          "updatedDate" : {
+            "example" : "2026-08-27T19:00:00",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "weight" : {
+            "example" : 14.2,
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "PetV2SearchCriteriaRequest" : {
+        "properties" : {
+          "ageRangeValid" : {
+            "type" : "boolean"
+          },
+          "gender" : {
+            "enum" : [
+              "MALE",
+              "FEMALE",
+              "UNDEFINED"
+            ],
+            "type" : "string"
+          },
+          "guardianProfileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "isForAdoption" : {
+            "type" : "boolean"
+          },
+          "isNeutered" : {
+            "type" : "boolean"
+          },
+          "maxAge" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "maxSize" : {
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "maxWeight" : {
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "minAge" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "minSize" : {
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "minWeight" : {
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sizeRangeValid" : {
+            "type" : "boolean"
+          },
+          "species" : {
+            "enum" : [
+              "CAT",
+              "DOG",
+              "BIRD",
+              "REPTILE",
+              "FISH"
+            ],
+            "type" : "string"
+          },
+          "weightRangeValid" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "ProfileRequest" : {
+        "properties" : {
+          "accountId" : {
+            "description" : "Profile account ID",
+            "example" : "600c7ef2-5868-430e-8bf1-40407c635049",
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "bio" : {
+            "description" : "Profile bio",
+            "example" : "Lorem ipsum dolor sit amet, consectetur adipiscing elit.\nInteger augue nulla, porta eget nunc finibus, lacinia sagittis turpis.\nSuspendisse fringilla tempus blandit. Nulla ut risus nisl. Curabitur imperdiet dapibus\norci, in aliquam risus fringilla vitae. Phasellus iaculis ornare libero euismod feugiat\nQuisque vestibulum quam mollis puruseleifend, nec condimentum massa fermentum.\nPhasellus at dui accumsan, volutpat magna ac, blandit ipsum.",
+            "type" : "string"
+          },
+          "description" : {
+            "description" : "Profile description",
+            "example" : "Pet lover",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "Profile name",
+            "example" : "Buddy",
+            "maxLength" : 100,
+            "minLength" : 3,
+            "type" : "string"
+          },
+          "profileType" : {
+            "description" : "Profile type",
+            "enum" : [
+              "USER",
+              "SHELTER",
+              "ADMIN"
+            ],
+            "example" : "USER",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "accountId",
+          "name",
+          "profileType"
+        ],
+        "type" : "object"
+      },
+      "ProfileResponse" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profileType" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RequestEmailVerificationRequest" : {
+        "properties" : {
+          "email" : {
+            "description" : "Account email",
+            "example" : "account@email.com",
+            "format" : "email",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email"
+        ],
+        "type" : "object"
+      },
+      "ResetPasswordRequest" : {
+        "properties" : {
+          "newPassword" : {
+            "description" : "New password",
+            "example" : "NewPassword123!",
+            "maxLength" : 16,
+            "minLength" : 6,
+            "pattern" : "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{6,16}$",
+            "type" : "string"
+          },
+          "token" : {
+            "description" : "Reset token sent via email",
+            "example" : "eyJhbGciOiJIUzI1NiJ9...",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "newPassword",
+          "token"
+        ],
+        "type" : "object"
+      },
+      "ShelterRequest" : {
+        "properties" : {
+          "avatar" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "cpfResponsible" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "email" : {
+            "format" : "email",
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "nameResponsible" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "nameShelter" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "avatar",
+          "cpfResponsible",
+          "email",
+          "nameResponsible",
+          "nameShelter"
+        ],
+        "type" : "object"
+      },
+      "ShelterResponseCompact" : {
+        "properties" : {
+          "avatar" : {
+            "type" : "string"
+          },
+          "nameShelter" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TermsVersionResponse" : {
+        "properties" : {
+          "content" : {
+            "type" : "string"
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "publicationDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "termsVersionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "versionTag" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "UpdatePetV2Request" : {
+        "description" : "Payload for updating an existing pet (V2)",
+        "properties" : {
+          "approximateAge" : {
+            "description" : "Estimated age in years",
+            "example" : 3,
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "description" : {
+            "description" : "Description of the pet",
+            "example" : "Updated description.",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "gender" : {
+            "description" : "MALE, FEMALE, UNDEFINED",
+            "enum" : [
+              "MALE",
+              "FEMALE",
+              "UNDEFINED"
+            ],
+            "example" : "MALE",
+            "type" : "string"
+          },
+          "isForAdoption" : {
+            "description" : "Indicates whether the pet is available for adoption",
+            "example" : false,
+            "type" : "boolean"
+          },
+          "isNeutered" : {
+            "description" : "Indicates whether the pet is neutered",
+            "example" : true,
+            "type" : "boolean"
+          },
+          "name" : {
+            "description" : "Name of the pet",
+            "example" : "Thor Updated",
+            "maxLength" : 100,
+            "minLength" : 2,
+            "pattern" : ".*\\S.*",
+            "type" : "string"
+          },
+          "size" : {
+            "description" : "Size in centimeters",
+            "example" : 48.0,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "species" : {
+            "description" : "CAT, DOG, BIRD, REPTILE, FISH",
+            "enum" : [
+              "CAT",
+              "DOG",
+              "BIRD",
+              "REPTILE",
+              "FISH"
+            ],
+            "example" : "DOG",
+            "type" : "string"
+          },
+          "weight" : {
+            "description" : "Weight in kilograms",
+            "example" : 15.0,
+            "minimum" : 0,
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "description" : "JWT Authorization header using the Bearer scheme.",
+        "name" : "bearerAuth",
+        "scheme" : "bearer",
+        "type" : "http"
+      },
+      "cookieAuth" : {
+        "description" : "HttpOnly access_token cookie set by POST /v1/auth/login and POST /v1/auth/refresh. The browser sends it automatically.",
+        "in" : "cookie",
+        "name" : "access_token",
+        "type" : "apiKey"
+      }
+    }
+  },
+  "externalDocs" : {
+    "description" : "Project Documentation & Source Code",
+    "url" : "https://github.com/hywenklis/buddy-api"
+  },
+  "info" : {
+    "contact" : {
+      "email" : "buddy.contato.app@gmail.com",
+      "name" : "Buddy API Team",
+      "url" : "https://buddyclient.vercel.app/contact"
+    },
+    "description" : "API for managing adoptions, pets, and shelters.",
+    "license" : {
+      "name" : "Licença GNU Affero General Public License v3.0 (Copyright 2024 Hywenklis)",
+      "url" : "https://www.gnu.org/licenses/agpl-3.0.html"
+    },
+    "title" : "Buddy API",
+    "version" : "contract-snapshot"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/v1/accounts/password" : {
+      "patch" : {
+        "description" : "Validates the current password, sets the new password, revokes all current tokens, and triggers a notification email.",
+        "operationId" : "changePassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Password changed successfully."
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request or current password."
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized - invalid token."
+          }
+        },
+        "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
+          {
+            "bearerAuth" : [ ]
+          }
+        ],
+        "summary" : "Change the password of the authenticated user",
+        "tags" : [
+          "Accounts"
+        ]
+      }
+    },
+    "/v1/accounts/password/forgot" : {
+      "post" : {
+        "operationId" : "forgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AcceptedSuccessResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "tags" : [
+          "forgot-password-controller"
+        ]
+      }
+    },
+    "/v1/accounts/password/reset" : {
+      "post" : {
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "reset-password-controller"
+        ]
+      }
+    },
+    "/v1/accounts/register" : {
+      "post" : {
+        "description" : "Register account with their appropriate information",
+        "operationId" : "registration_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedSuccessResponse"
+                }
+              }
+            },
+            "description" : "Account created successfully"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid input data"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "summary" : "Register account",
+        "tags" : [
+          "Account"
+        ]
+      }
+    },
+    "/v1/accounts/verifications/confirm" : {
+      "post" : {
+        "description" : "Confirm email address using the token",
+        "operationId" : "confirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Email confirmed successfully"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid token format"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid or expired verification token"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "summary" : "Confirm email",
+        "tags" : [
+          "Account Verification"
+        ]
+      }
+    },
+    "/v1/accounts/verifications/request" : {
+      "post" : {
+        "description" : "Request a new email verification token",
+        "operationId" : "requestVerification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RequestEmailVerificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Verification email requested"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid email"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "summary" : "Request email verification",
+        "tags" : [
+          "Account Verification"
+        ]
+      }
+    },
+    "/v1/auth/login" : {
+      "post" : {
+        "description" : "Authenticates a user with email and password. The access and refresh tokens are sent only in HttpOnly cookies (access_token and refresh_token). The response body carries only the profiles.",
+        "operationId" : "authenticate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description" : "User authenticated successfully. Tokens are set in the access_token and refresh_token cookies."
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid request (e.g., missing email or password)"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized (e.g., invalid credentials, blocked/deleted account)"
+          }
+        },
+        "summary" : "Authenticate a user",
+        "tags" : [
+          "Authentication"
+        ]
+      }
+    },
+    "/v1/auth/logout" : {
+      "post" : {
+        "description" : "Invalidates the current session by revoking both access and refresh tokens in the Redis blocklist and clearing the access_token and refresh_token cookies.",
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "Logged out successfully. Tokens revoked and cookies cleared."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized (e.g., missing access or refresh token, or invalid token)"
+          }
+        },
+        "summary" : "Logout user",
+        "tags" : [
+          "Authentication"
+        ]
+      }
+    },
+    "/v1/auth/me" : {
+      "get" : {
+        "description" : "Returns the account identified by the access token, whether it is verified (isVerified) and its profiles, with the same profile filter as the login (deleted and ADMIN profiles are omitted). The account is never taken from request parameters.",
+        "operationId" : "getCurrentAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentAccountResponse"
+                }
+              }
+            },
+            "description" : "Authenticated account returned successfully"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized (e.g., missing, invalid, expired or revoked access token)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Account is blocked or deleted"
+          }
+        },
+        "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
+          {
+            "bearerAuth" : [ ]
+          }
+        ],
+        "summary" : "Get the authenticated account",
+        "tags" : [
+          "Authentication"
+        ]
+      }
+    },
+    "/v1/auth/refresh" : {
+      "post" : {
+        "description" : "Refreshes the session using a valid refresh token provided in a cookie. The new access and refresh tokens are sent only in HttpOnly cookies, and the response has no body.",
+        "operationId" : "refreshToken",
+        "responses" : {
+          "204" : {
+            "description" : "Token refreshed successfully. New tokens are set in the access_token and refresh_token cookies."
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized (e.g., missing or invalid refresh token)"
+          }
+        },
+        "summary" : "Refresh authentication token",
+        "tags" : [
+          "Authentication"
+        ]
+      }
+    },
+    "/v1/pets" : {
+      "get" : {
+        "description" : "Get pets based on search criteria with pagination. You can provide various search parameters to filter the results.",
+        "operationId" : "findPetsBySearchParams",
+        "parameters" : [
+          {
+            "description" : "Search criteria for filtering pets",
+            "in" : "query",
+            "name" : "petSearchCriteriaRequest",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PetSearchCriteriaRequest"
+            }
+          },
+          {
+            "description" : "Pagination information",
+            "in" : "query",
+            "name" : "pageable",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedModelEntityModelPetParamsResponse"
+                }
+              }
+            },
+            "description" : "Pets found successfully"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "summary" : "Get pets with pagination",
+        "tags" : [
+          "Pet"
+        ]
+      }
+    },
+    "/v1/pets/register" : {
+      "post" : {
+        "description" : "Register pet with their appropriate information",
+        "operationId" : "registration_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedSuccessResponse"
+                }
+              }
+            },
+            "description" : "Pet created successfully"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid input data"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "summary" : "Register pet",
+        "tags" : [
+          "Pet"
+        ]
+      }
+    },
+    "/v1/profiles/register" : {
+      "post" : {
+        "description" : "Register profile with their appropriate information",
+        "operationId" : "registration_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedSuccessResponse"
+                }
+              }
+            },
+            "description" : "Profile created successfully"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid input data"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Account not found"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "summary" : "Register profile",
+        "tags" : [
+          "Profile"
+        ]
+      }
+    },
+    "/v1/shelters/register" : {
+      "post" : {
+        "description" : "Register shelter with their appropriate information",
+        "operationId" : "registration",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShelterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedSuccessResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Register shelter",
+        "tags" : [
+          "Shelter"
+        ]
+      }
+    },
+    "/v1/terms" : {
+      "post" : {
+        "description" : "Creates a new version of the Terms of Use Only ADMIN users can perform this operation. If isActive is true, all previous active versions will be deactivated.",
+        "operationId" : "createVersion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTermsVersionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TermsVersionResponse"
+                }
+              }
+            },
+            "description" : "Terms version created successfully"
+          },
+          "400" : {
+            "description" : "Invalid request body - missing or invalid fields"
+          },
+          "401" : {
+            "description" : "Unauthorized - missing or invalid JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - user does not have ADMIN role"
+          },
+          "409" : {
+            "description" : "Conflict - version tag already exists"
+          }
+        },
+        "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
+          {
+            "bearerAuth" : [ ]
+          }
+        ],
+        "summary" : "Create a new Terms of Use version",
+        "tags" : [
+          "Terms Admin"
+        ]
+      }
+    },
+    "/v1/terms/accept" : {
+      "post" : {
+        "description" : "Register acceptance of active terms",
+        "operationId" : "acceptTermsVersion",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "204" : {
+            "description" : "Terms accepted successfully"
+          }
+        },
+        "summary" : "Accept terms",
+        "tags" : [
+          "Terms"
+        ]
+      }
+    },
+    "/v1/terms/active" : {
+      "get" : {
+        "description" : "Retrieve the currently active terms of use",
+        "operationId" : "getActiveTerms",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TermsVersionResponse"
+                }
+              }
+            },
+            "description" : "Terms retrieved successfully"
+          }
+        },
+        "summary" : "Get active terms",
+        "tags" : [
+          "Terms"
+        ]
+      }
+    },
+    "/v1/terms/{termsVersionId}/activate" : {
+      "patch" : {
+        "description" : "Activates the specified Terms of Use version, deactivating all other versions. Only one version can be active at a time. Only ADMIN users can perform this operation.",
+        "operationId" : "activateVersion",
+        "parameters" : [
+          {
+            "description" : "UUID of the terms version to activate",
+            "in" : "path",
+            "name" : "termsVersionId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "Terms version activated successfully"
+          },
+          "401" : {
+            "description" : "Unauthorized - missing or invalid JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - user does not have ADMIN role"
+          },
+          "404" : {
+            "description" : "Not Found - terms version does not exist"
+          }
+        },
+        "security" : [
+          {
+            "cookieAuth" : [ ]
+          },
+          {
+            "bearerAuth" : [ ]
+          }
+        ],
+        "summary" : "Activate a Terms of Use version",
+        "tags" : [
+          "Terms Admin"
+        ]
+      }
+    },
+    "/v2/pets" : {
+      "get" : {
+        "description" : "Public endpoint to search and filter pets with optional criteria.",
+        "operationId" : "findPets",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "criteria",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/PetV2SearchCriteriaRequest"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "pageable",
+            "required" : true,
+            "schema" : {
+              "$ref" : "#/components/schemas/Pageable"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponse"
+                }
+              }
+            },
+            "description" : "Paginated list of pets"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Invalid search criteria parameters"
+          }
+        },
+        "summary" : "Search pets with pagination (V2)",
+        "tags" : [
+          "Pets V2"
+        ]
+      }
+    },
+    "/v2/pets/register" : {
+      "post" : {
+        "description" : "Registers a pet linked to the authenticated guardian profile.",
+        "operationId" : "registerPet",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreatePetV2Request"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedSuccessResponse"
+                }
+              }
+            },
+            "description" : "Pet registered successfully"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Validation error in request payload"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized - Invalid authentication credentials"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Forbidden - Missing token, unverified account, or requires shelter role"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity - Inactive or non-existent shelter profile"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests"
+          }
+        },
+        "summary" : "Register a new pet (V2)",
+        "tags" : [
+          "Pets V2"
+        ]
+      }
+    },
+    "/v2/pets/{id}" : {
+      "get" : {
+        "description" : "Public endpoint to retrieve complete details and images of a pet.",
+        "operationId" : "findPetById",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PetV2Response"
+                }
+              }
+            },
+            "description" : "Pet details found"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Pet not found"
+          }
+        },
+        "summary" : "Get pet details by ID (V2)",
+        "tags" : [
+          "Pets V2"
+        ]
+      },
+      "put" : {
+        "description" : "Updates pet information. Requires pet guardian ownership or ADMIN role.",
+        "operationId" : "updatePet",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdatePetV2Request"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PetV2Response"
+                }
+              }
+            },
+            "description" : "Pet updated successfully"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Validation error"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unauthorized - Invalid authentication credentials"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Forbidden - Not guardian owner or insufficient permissions"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Pet not found"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity - Active shelter profile not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "Too many requests"
+          }
+        },
+        "summary" : "Update pet details (V2)",
+        "tags" : [
+          "Pets V2"
+        ]
+      }
+    }
+  },
+  "security" : [
+    {
+      "cookieAuth" : [ ]
+    },
+    {
+      "bearerAuth" : [ ]
+    }
+  ],
+  "servers" : [
+    {
+      "description" : "Generated server url",
+      "url" : "http://localhost"
+    }
+  ],
+  "tags" : [
+    {
+      "description" : "Endpoints related to email verification",
+      "name" : "Account Verification"
+    },
+    {
+      "description" : "Endpoint related to shelter registration",
+      "name" : "Shelter"
+    },
+    {
+      "description" : "Endpoints related to pets",
+      "name" : "Pet"
+    },
+    {
+      "description" : "Endpoints for user authentication and token refresh",
+      "name" : "Authentication"
+    },
+    {
+      "description" : "Administrative operations for Terms of Use management",
+      "name" : "Terms Admin"
+    },
+    {
+      "description" : "Endpoint related to pet registration",
+      "name" : "Pet"
+    },
+    {
+      "description" : "Endpoints for pet management and public search (Version 2)",
+      "name" : "Pets V2"
+    },
+    {
+      "description" : "Endpoints related to terms of use",
+      "name" : "Terms"
+    },
+    {
+      "description" : "Endpoint related to account registration",
+      "name" : "Account"
+    },
+    {
+      "description" : "Endpoint related to profile registration",
+      "name" : "Profile"
+    }
+  ]
+}

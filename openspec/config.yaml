@@ -12,39 +12,30 @@ context: |
   - Spring Security com JJWT 0.13.0 (entrega via cookies e Bearer token).
   - Spring Cloud OpenFeign (clientes HTTP com Anti-Corruption Layer), Resilience4j, MapStruct 1.6.3 (`componentModel=spring`, `unmappedTargetPolicy=IGNORE`), Lombok (`addLombokGeneratedAnnotation=true`), SpringDoc OpenAPI 3.1.0.
 
-  Arquitetura DDD e fronteiras entre camadas:
-  - Bounded contexts isolados em `com.buddy.api.domains.<context>` (`account`, `address`, `adoption`, `audit`, `authentication`, `image`, `pet`, `profile`, `shelter`, `terms`, `valueobjects`), organizados em `.dtos`, `.entities`, `.enums`, `.mappers`, `.repositories`, `.services` (`impl`), `.specifications`.
-  - Domínios NÃO acessam repositories de outros domínios; comunicação inter-domínio ocorre exclusivamente via interfaces de Service (ex.: `account` -> `SecurityAuditService`).
-  - Infraestrutura e preocupações transversais ficam em `com.buddy.api.commons` (security, cache, exceptions, converters, enums, pagination, http).
-  - Controllers REST ficam em `com.buddy.api.web.<resource>` (com interfaces Swagger `*ControllerDoc` e mappers `*MapperRequest`). Controllers lidam apenas com HTTP, validação na borda e mapeamento; regra de negócio pertence à camada `domains`.
-  - Integrações externas ficam isoladas via ACL em `com.buddy.api.integrations.clients` (Feign + mapeamentos WireMock para desenvolvimento/testes).
-
-  Padrões de código obrigatórios:
-  - DTOs devem ser Java `record`s puros, sem lógica de negócio ou conversão interna; toda conversão entre Request/DTO/Entity pertence a mappers MapStruct dedicados.
-  - Validação precisa na borda (controllers/request records) usando Bean Validation (`@NotBlank`, `@Size`, `@Pattern`, `@PastOrPresent`, `@Unique`, `PasswordPolicy`).
-  - Parsing defensivo de enums/strings: verificar null, normalizar com `.toUpperCase(Locale.ROOT)` e fazer fallback seguro para `UNKNOWN`.
-  - Efeitos colaterais pós-transação em fluxos críticos (revogação no Redis, auditoria, disparo de e-mails) devem ser disparados via `ApplicationEventPublisher` e tratados com `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`.
+  Arquitetura DDD e responsabilidades de camada:
+  - Bounded contexts em `com.buddy.api.domains.<context>` (`account`, `address`, `adoption`, `audit`, `authentication`, `image`, `pet`, `profile`, `shelter`, `terms`, `valueobjects`), organizados em `.dtos`, `.entities`, `.enums`, `.mappers`, `.repositories`, `.services` (`impl`), `.specifications`.
+  - Infraestrutura transversal em `com.buddy.api.commons`; controllers REST em `com.buddy.api.web.<resource>` (`*ControllerDoc` + `*MapperRequest`); integrações externas via ACL em `com.buddy.api.integrations.clients` (Feign + WireMock).
+  - Implementações de serviço (`domains.<context>.services.impl`) devem encapsular suas próprias validações e exceções de domínio (ex.: `NotFoundException` em `FindAccountImpl` e `FindShelterImpl`), sem transferir essa regra para o chamador.
+  - Conversões entre Request/DTO/Entity pertencem a mappers MapStruct; validação na borda usa Bean Validation; parsing de enums/strings verifica null, normaliza com `.toUpperCase(Locale.ROOT)` e faz fallback para `UNKNOWN`.
+  - Efeitos colaterais pós-transação em fluxos críticos (revogação no Redis, auditoria, disparo de e-mails) são disparados via `ApplicationEventPublisher` e tratados com `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`.
 
   Segurança, LGPD e Rate Limiting:
-  - `TermsAcceptanceEntity` é um recibo legal imutável de consentimento (LGPD) e não deve ser alterada ou reutilizada para auditoria genérica; eventos de segurança devem usar `SecurityAuditEventEntity` (`domains.audit`) com IP criptografado via `IpAddressEncryptor`.
+  - `TermsAcceptanceEntity` é um recibo legal imutável de consentimento (LGPD) e não deve ser alterada ou reutilizada para auditoria genérica; eventos de segurança usam `SecurityAuditEventEntity` (`domains.audit`) com IP criptografado via `IpAddressEncryptor`.
   - Revogação global de sessões utiliza timestamp por usuário no Redis (`TokenBlocklistService.revokeAllUserTokens`), sem deleção física de refresh tokens.
-  - `@RateLimited` usa buckets independentes por operação/e-mail e operação/IP, desabilitando o bucket por IP quando `useIp = false`.
+  - `@RateLimited` usa buckets por operação/e-mail (e também por operação/IP quando `useIp = true`) se `emailSpel` resolve um e-mail; sem e-mail, usa o bucket por operação/usuário da fonte declarada em `userKey` (`AUTHENTICATED_USER` ou `REFRESH_TOKEN`, só com usuário verificado) e, sem usuário, volta para o bucket por operação/IP, mesmo com `useIp = false`.
 
-  Qualidade, análise estática e CI/CD:
-  - Checkstyle 13.3.0 (`maxWarnings = 0`): indentação 4 espaços, máximo 100 caracteres/linha, `FinalParameters`, proibido star imports (`*`), ordem de imports (`STATIC` e depois `THIRD_PARTY` ordenados alfabeticamente), `AbbreviationAsWordInName = 0`, `MissingSwitchDefault`.
-  - SpotBugs (`Effort.MAX`, `Confidence.HIGH`, FindSecBugs) e PMD 7.22.0 (`sourceSets.main`) com falha no build em violações.
-  - Pre-commit hooks: Checkstyle, Gitleaks, `end-of-file-fixer` e `trailing-whitespace`.
-  - GitHub Actions: actions pinadas por commit SHA, `permissions: read-all` e `persist-credentials: false` em checkouts read-only.
+  Quality gates automatizados (não duplicar como prosa):
+  - `./gradlew build` valida: ArchUnit (`src/test/java/com/buddy/api/architecture/` — isolamento de repositories DDD, isolamento da camada `web`, disciplina de `record`), `OpenApiContractIntegrationTest` (`docs/openapi/openapi.json`), Checkstyle 13.3.0 (`maxWarnings = 0`), `checkTestComments` (zero comentários em `src/test/java`), SpotBugs (`Effort.MAX`, `Confidence.HIGH`, FindSecBugs) e PMD 7.22.0.
+  - CI (`validate_pr`) executa ainda `openspec validate --specs --strict`, `oasdiff` (breaking changes contra `docs/openapi/openapi.json` da branch base), CodeQL e Dependency Review; actions no GitHub devem permanecer pinadas por commit SHA com `permissions: read-all` e `persist-credentials: false`.
 
   Convenções de testes:
   - Testes unitários em `src/test/java/com/buddy/api/units/...` (JUnit 5 + Mockito `@ExtendWith(MockitoExtension.class)`).
   - Testes de integração/API em `src/test/java/com/buddy/api/integrations/...` estendendo `IntegrationTestAbstract` (Testcontainers PostgreSQL + Redis + WireMock + MockMvc).
-  - Reutilizar `builders/`, `components/`, `customverifications/` e `utils/` existentes em `src/test/java/com/buddy/api/`.
-  - Usar AssertJ (`assertThat`, `assertThatThrownBy`) e `@DisplayName`; NÃO escrever comentários dentro do código de teste; para verificações assíncronas no WireMock usar Awaitility (`waitUntilWireMockReceives`).
+  - Reutilizar `builders/`, `components/`, `customverifications/` e `utils/` existentes em `src/test/java/com/buddy/api/`, usar AssertJ + `@DisplayName` e Awaitility (`waitUntilWireMockReceives`) para verificações assíncronas no WireMock.
 
   Gitflow, PRs e organização OpenSpec:
-  - Branches `feature/*` e `fix/*` partem de `develop`; cada PR deve cobrir um único concern coeso (Squash & Merge em `develop`); seguir Conventional Commits.
-  - Capabilities em `openspec/specs/` devem seguir a estrutura `<dominio>/<capacidade>/spec.md` (ex.: `account/reset-password`).
+  - Branches `feature/*` e `fix/*` partem de `develop`; cada PR cobre um único concern coeso (Squash & Merge em `develop`); seguir Conventional Commits.
+  - Capabilities em `openspec/specs/` seguem `<dominio>/<capacidade>/spec.md` (ex.: `account/reset-password`).
 
 rules:
   proposal:
@@ -57,18 +48,18 @@ rules:
     - Cobrir cenários de sucesso, validação de borda (400), autenticação/autorização (401/403), erros de domínio/recurso inexistente (404), rate limiting (429) e invariantes pós-commit/LGPD quando aplicáveis.
   design:
     - Escrever em português (pt-BR) referenciando classes, pacotes, endpoints e tabelas exatos do projeto.
-    - Respeitar fronteiras DDD (sem acesso direto a repositories de outro domínio), DTOs `record` puros com MapStruct, parsing defensivo de enums (`Locale.ROOT` + `UNKNOWN`), eventos `AFTER_COMMIT` para efeitos externos, migrações Flyway (`V<YYYYMMDD>_<seq>__<descricao>.sql`), criptografia LGPD (`IpAddressEncryptor`) e stubs WireMock quando houver integração externa.
+    - Respeitar fronteiras DDD, regras encapsuladas nas implementações de serviço, DTOs `record` com MapStruct, parsing defensivo de enums (`Locale.ROOT` + `UNKNOWN`), eventos `AFTER_COMMIT`, migrações Flyway, criptografia LGPD (`IpAddressEncryptor`) e stubs WireMock quando houver integração externa.
   tasks:
     - Escrever tarefas em português (pt-BR) com caminhos de arquivo e comandos Gradle em inglês.
     - Dividir em tarefas granulares por componente/camada especificando o tipo de teste obrigatório (`units/` para Service, Mapper, DTO/Bean Validation e Utility; `integrations/` estendendo `IntegrationTestAbstract` para Controller/API e persistência).
-    - Incluir tarefa final obrigatória de verificação executando `./gradlew build` (compilação, testes, Checkstyle com 0 warnings, SpotBugs e PMD).
+    - Incluir tarefa final obrigatória de verificação executando `./gradlew build` e `openspec validate --specs --strict`.
 
 operations:
   apply:
     guidance:
-      - Cumprir Checkstyle 13.3.0 (maxWarnings = 0, max 100 colunas, `final` em parâmetros, sem star imports, ordem STATIC/THIRD_PARTY), SpotBugs/FindSecBugs e PMD 7.22.0 em todo código criado ou alterado.
-      - Manter DTOs como Java `record`s puros com conversão em mappers MapStruct; aplicar parsing defensivo de enums (`Locale.ROOT` + `UNKNOWN`) e validação precisa na borda.
-      - Escrever testes seguindo o padrão do projeto (AssertJ, `@DisplayName`, zero comentários no código de teste, reutilizando `builders/`, `components/`, `customverifications/` e Awaitility para WireMock).
+      - Cumprir Checkstyle 13.3.0, `checkTestComments`, ArchUnit, `OpenApiContractIntegrationTest`, SpotBugs/FindSecBugs e PMD 7.22.0 em todo código criado ou alterado.
+      - Encapsular validações e exceções de domínio dentro da implementação de serviço (`domains.<context>.services.impl`), não nos chamadores.
+      - Se a mudança alterar endpoints ou schemas HTTP intencionalmente, regenerar `docs/openapi/openapi.json` com `./gradlew test --tests "*OpenApiContractIntegrationTest" -Dopenapi.update=true`.
       - Rodar `./gradlew test` ao concluir implementações por camada e obrigatoriamente rodar `./gradlew build` antes de dar a change como concluída.
   archive:
     guidance:

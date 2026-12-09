@@ -1,9 +1,6 @@
 package com.buddy.api.commons.configurations.cache;
 
 import com.buddy.api.domains.terms.dtos.TermsVersionDto;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,24 +11,24 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @EnableCaching
 public class CacheConfig {
 
     public RedisSerializer<TermsVersionDto> termsSerializer(final ObjectMapper objectMapper) {
-        return new Jackson2JsonRedisSerializer<>(objectMapper, TermsVersionDto.class);
+        return new JacksonJsonRedisSerializer<>(objectMapper, TermsVersionDto.class);
     }
 
     @Bean
     public RedisCacheManager cacheManager(final RedisConnectionFactory redisConnectionFactory) {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        ObjectMapper objectMapper = JsonMapper.builder().build();
 
         RedisSerializer<String> stringSerializer = new StringRedisSerializer();
         RedisSerializer<TermsVersionDto> termsSerializer = termsSerializer(objectMapper);
