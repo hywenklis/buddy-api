@@ -20,9 +20,9 @@ import org.springframework.data.redis.core.ValueOperations;
 
 class TokenBlocklistServiceTest extends UnitTestAbstract {
     private static final String TEST_JWT = "test.jwt";
-    private static final String JWT_BLOCKLIST_PREFIX = "jwt:blocklist:";
+    private static final String JWT_BLOCKLIST_PREFIX = "buddy-api:jwt:blocklist:";
     private static final String TEST_EMAIL = "test@example.com";
-    private static final String JWT_REVOKE_ALL_PREFIX = "jwt:revoke_all:test@example.com";
+    private static final String JWT_REVOKE_ALL_PREFIX = "buddy-api:jwt:revoke_all:test@example.com";
     private static final int HEX_LENGTH_SINGLE_DIGIT = 1;
 
 

@@ -1,5 +1,6 @@
 package com.buddy.api.commons.configurations.security.jwt;
 
+import com.buddy.api.commons.configurations.cache.CacheKeys;
 import io.github.resilience4j.retry.annotation.Retry;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,7 +18,11 @@ import org.springframework.stereotype.Service;
 public class TokenBlocklistService {
 
     private static final String RESILIENCE_INSTANCE = "tokenBlocklist";
-    private static final String KEY_PREFIX = "jwt:blocklist:";
+    private static final String KEY_PREFIX = CacheKeys.APP_PREFIX + "jwt:blocklist:";
+    private static final String REVOKE_ALL_PREFIX = CacheKeys.APP_PREFIX + "jwt:revoke_all:";
+    // Chaves antigas, só leitura: remover 30 dias após o deploy (maior TTL possível).
+    private static final String LEGACY_KEY_PREFIX = "jwt:blocklist:";
+    private static final String LEGACY_REVOKE_ALL_PREFIX = "jwt:revoke_all:";
     private static final int HEX_SINGLE_DIGIT_LENGTH = 1;
 
     private final StringRedisTemplate redisTemplate;
@@ -41,7 +46,9 @@ public class TokenBlocklistService {
 
     @Retry(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackIsBlocked")
     public boolean isBlocked(final String token) {
-        return Boolean.TRUE.equals(redisTemplate.hasKey(KEY_PREFIX + tokenHash(token)));
+        final String hash = tokenHash(token);
+        return Boolean.TRUE.equals(redisTemplate.hasKey(KEY_PREFIX + hash))
+            || Boolean.TRUE.equals(redisTemplate.hasKey(LEGACY_KEY_PREFIX + hash));
     }
 
     public boolean fallbackIsBlocked(final String token, final Throwable ex) {
@@ -52,7 +59,7 @@ public class TokenBlocklistService {
 
     @Retry(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackRevokeAllUserTokens")
     public void revokeAllUserTokens(final String email) {
-        final String key = "jwt:revoke_all:" + email;
+        final String key = REVOKE_ALL_PREFIX + email;
         long revokeTimestamp = Instant.now().toEpochMilli();
         redisTemplate.opsForValue().set(
             key,
@@ -69,8 +76,10 @@ public class TokenBlocklistService {
 
     @Retry(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackIsUserTokensRevoked")
     public boolean isUserTokensRevoked(final String email, final long issuedAtEpochMilli) {
-        final String key = "jwt:revoke_all:" + email;
-        String revokedTimestampStr = redisTemplate.opsForValue().get(key);
+        String revokedTimestampStr = redisTemplate.opsForValue().get(REVOKE_ALL_PREFIX + email);
+        if (revokedTimestampStr == null) {
+            revokedTimestampStr = redisTemplate.opsForValue().get(LEGACY_REVOKE_ALL_PREFIX + email);
+        }
         if (revokedTimestampStr != null) {
             long revokedTimestamp = Long.parseLong(revokedTimestampStr);
             return issuedAtEpochMilli < revokedTimestamp;
