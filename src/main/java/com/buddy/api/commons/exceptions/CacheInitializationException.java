@@ -9,6 +9,6 @@ public class CacheInitializationException extends DomainException {
     private static final long serialVersionUID = -4482843159688091061L;
 
     public CacheInitializationException(final String fieldName, final String message) {
-        super(message, fieldName, HttpStatus.UNPROCESSABLE_ENTITY, null);
+        super(message, fieldName, HttpStatus.UNPROCESSABLE_CONTENT, null);
     }
 }

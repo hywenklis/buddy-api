@@ -1,5 +1,8 @@
 server:
-  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
   compression:
     enabled: true
     mime-types: [ "application/json", "application/xml", "text/xml", "text/html", "text/plain" ]
@@ -27,7 +30,6 @@ spring:
       ddl-auto: none
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
 
   hateoas:
