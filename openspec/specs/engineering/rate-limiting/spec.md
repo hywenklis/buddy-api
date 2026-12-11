@@ -16,7 +16,7 @@ A escolha segue o padrão de mercado e se apoia em cinco pontos:
 
 ### Requirement: Email Routes Keep Email and IP Buckets
 
-Quando `emailSpel` resolve para um e-mail, o `RateLimitAspect` SHALL consumir o balde `rate-limit:count:<operation>:email:<e-mail>` e, com `useIp = true`, também o balde `rate-limit:count:<operation>:ip:<ip>`.
+Quando `emailSpel` resolve para um e-mail, o `RateLimitAspect` SHALL consumir o balde `buddy-api:rate-limit:count:<operation>:email:<e-mail>` e, com `useIp = true`, também o balde `buddy-api:rate-limit:count:<operation>:ip:<ip>`.
 
 #### Scenario: Rota com e-mail mantém os baldes por e-mail e por IP
 
@@ -26,7 +26,7 @@ Quando `emailSpel` resolve para um e-mail, o `RateLimitAspect` SHALL consumir o 
 
 ### Requirement: User Key Routes Use the Verified User
 
-Nas rotas com `userKey` diferente de `NONE` cujo `emailSpel` não resolve para um e-mail, quando a fonte declarada em `userKey` traz um usuário verificado, o `RateLimitAspect` SHALL consumir somente o balde `rate-limit:count:<operation>:user:<usuário>`, sem balde por IP.
+Nas rotas com `userKey` diferente de `NONE` cujo `emailSpel` não resolve para um e-mail, quando a fonte declarada em `userKey` traz um usuário verificado, o `RateLimitAspect` SHALL consumir somente o balde `buddy-api:rate-limit:count:<operation>:user:<usuário>`, sem balde por IP.
 
 #### Scenario: Rota autenticada usa o usuário logado
 
@@ -42,7 +42,7 @@ Nas rotas com `userKey` diferente de `NONE` cujo `emailSpel` não resolve para u
 
 ### Requirement: Other Calls Use the IP Bucket
 
-Quando `emailSpel` não resolve para um e-mail e a rota tem `userKey = NONE`, ou a fonte declarada em `userKey` não traz um usuário verificado, o `RateLimitAspect` SHALL consumir somente o balde `rate-limit:count:<operation>:ip:<ip>`, mesmo com `useIp = false`.
+Quando `emailSpel` não resolve para um e-mail e a rota tem `userKey = NONE`, ou a fonte declarada em `userKey` não traz um usuário verificado, o `RateLimitAspect` SHALL consumir somente o balde `buddy-api:rate-limit:count:<operation>:ip:<ip>`, mesmo com `useIp = false`.
 
 #### Scenario: Rota anônima usa o IP mesmo com sessão
 

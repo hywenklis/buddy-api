@@ -35,6 +35,7 @@ public class CacheConfig {
 
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
             .disableCachingNullValues()
+            .computePrefixWith(name -> CacheKeys.APP_PREFIX + name + ":")
             .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(
                 new StringRedisSerializer()))
             .serializeValuesWith(

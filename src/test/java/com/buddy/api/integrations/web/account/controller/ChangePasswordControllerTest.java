@@ -85,7 +85,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
             AccountEntity updatedAccount = accountRepository
                 .findById(testUser.account().getAccountId()).orElseThrow();
             assertThat(passwordEncoder.matches(newPassword, updatedAccount.getPassword())).isTrue();
-            String key = "jwt:revoke_all:" + testUser.account().getEmail().value();
+            String key = "buddy-api:jwt:revoke_all:" + testUser.account().getEmail().value();
             assertThat(redisTemplate.hasKey(key)).isTrue();
 
             mockMvc.perform(patch(CHANGE_PASSWORD_URL)
