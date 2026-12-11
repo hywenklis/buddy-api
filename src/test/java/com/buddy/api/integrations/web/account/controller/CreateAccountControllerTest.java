@@ -6,11 +6,7 @@ import static com.buddy.api.customverifications.CustomCreatedVerifications.expec
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
 import static com.buddy.api.utils.RandomEmailUtils.generateValidEmail;
 import static com.buddy.api.utils.RandomEmailUtils.generateValidEmailAddress;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,7 +18,6 @@ import com.buddy.api.web.accounts.requests.AccountRequest;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,12 +37,7 @@ class CreateAccountControllerTest extends IntegrationTestAbstract {
         expectCreatedFrom(performCreateAccountRequest(request));
         assertAccountExists(request);
 
-        await()
-            .atMost(5, TimeUnit.SECONDS)
-            .pollInterval(100, TimeUnit.MILLISECONDS)
-            .untilAsserted(() ->
-                verify(1, postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL)))
-            );
+        waitUntilNotificationEmailSucceeds(1);
     }
 
     @Test

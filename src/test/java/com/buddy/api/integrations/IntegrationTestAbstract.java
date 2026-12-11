@@ -1,5 +1,8 @@
 package com.buddy.api.integrations;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
 import com.buddy.api.commons.configurations.security.jwt.JwtUtil;
 import com.buddy.api.components.AccountComponent;
 import com.buddy.api.components.PetComponent;
@@ -17,6 +20,10 @@ import com.buddy.api.domains.terms.repositories.TermsAcceptanceRepository;
 import com.buddy.api.domains.terms.repositories.TermsVersionRepository;
 import com.buddy.api.integrations.configs.TestContainersConfig;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.http.RequestMethod;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -28,6 +35,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -132,6 +140,9 @@ public abstract class IntegrationTestAbstract {
     protected static final String EMAIL = "email";
     protected static final String AUTHORIZATION = "Authorization";
 
+    private static final long WIREMOCK_TIMEOUT_SECONDS = 5L;
+    private static final long WIREMOCK_POLL_INTERVAL_MS = 100L;
+
     protected ShelterEntity shelter;
 
     protected void clearRepositories() {
@@ -155,5 +166,33 @@ public abstract class IntegrationTestAbstract {
         if (wireMockServer != null) {
             wireMockServer.resetAll();
         }
+    }
+
+    protected void waitUntilNotificationEmailSucceeds(final int expectedCount) {
+        waitUntilNotificationEmailMatchesWithStatus(expectedCount, HttpStatus.OK.value());
+    }
+
+    protected void waitUntilNotificationEmailMatchesWithStatus(
+        final int expectedCount,
+        final int expectedStatus
+    ) {
+        await()
+            .atMost(WIREMOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .pollInterval(WIREMOCK_POLL_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            .untilAsserted(() -> {
+                final List<ServeEvent> events = wireMockServer.getServeEvents().getRequests()
+                    .stream()
+                    .filter(event ->
+                        MANAGER_NOTIFICATION_API_URL.equals(event.getRequest().getUrl())
+                            && RequestMethod.POST.equals(event.getRequest().getMethod())
+                    )
+                    .toList();
+                assertThat(events)
+                    .hasSize(expectedCount)
+                    .allSatisfy(event -> {
+                        assertThat(event.getWasMatched()).isTrue();
+                        assertThat(event.getResponse().getStatus()).isEqualTo(expectedStatus);
+                    });
+            });
     }
 }

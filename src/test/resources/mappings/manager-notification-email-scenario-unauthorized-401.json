@@ -14,7 +14,7 @@
     },
     "bodyPatterns": [
       {
-        "matchesJsonPath": "$.payload[?(@.subject == 'Confirme seu e-mail no Buddy')]"
+        "matchesJsonPath": "$.content[?(@.subject == 'Confirme seu e-mail no Buddy')]"
       }
     ]
   },

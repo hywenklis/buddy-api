@@ -3,11 +3,7 @@ package com.buddy.api.integrations.web.authentication.controller;
 import static com.buddy.api.builders.account.AccountBuilder.validAccountEntity;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectErrorStatusFrom;
 import static com.buddy.api.domains.profile.enums.ProfileTypeEnum.ADMIN;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
@@ -34,7 +30,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -242,7 +237,7 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
 
         expectErrorStatusFrom(result, UNAUTHORIZED)
             .forField(ACCESS_TOKEN_FIELD, UNAUTHORIZED_MESSAGE);
-        waitUntilWireMockReceives(1);
+        waitUntilNotificationEmailSucceeds(1);
     }
 
     @Test
@@ -317,15 +312,6 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
 
     private String accessTokenFrom(final MockHttpServletResponse response) {
         return Objects.requireNonNull(response.getCookie(ACCESS_TOKEN_NAME)).getValue();
-    }
-
-    private void waitUntilWireMockReceives(final int expectedCount) {
-        await()
-            .atMost(5, TimeUnit.SECONDS)
-            .pollInterval(100, TimeUnit.MILLISECONDS)
-            .untilAsserted(() ->
-                verify(expectedCount, postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL)))
-            );
     }
 
     private ResultActions performCurrentAccountRequest(final Cookie accessTokenCookie)
