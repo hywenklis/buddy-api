@@ -152,8 +152,8 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
         }
 
         @Test
-        @DisplayName("Should return 403 Forbidden when no token is provided")
-        void should_return_403_when_unauthenticated() throws Exception {
+        @DisplayName("Should return 401 Unauthorized when no token is provided")
+        void should_return_401_when_unauthenticated() throws Exception {
             final var request = CreatePetV2Request.builder()
                 .name("Zeus")
                 .species(PetSpecies.DOG)
@@ -163,7 +163,7 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
             mockMvc.perform(post(BASE_URL + "/register")
                     .contentType(APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -650,8 +650,8 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
         }
 
         @Test
-        @DisplayName("Should return 403 Forbidden when updating without token")
-        void should_return_403_when_unauthenticated() throws Exception {
+        @DisplayName("Should return 401 Unauthorized when updating without token")
+        void should_return_401_when_unauthenticated() throws Exception {
             final var request = UpdatePetV2Request.builder()
                 .name("Rex Updated")
                 .build();
@@ -659,7 +659,7 @@ class PetV2ControllerTest extends IntegrationTestAbstract {
             mockMvc.perform(put(BASE_URL + "/" + UUID.randomUUID())
                     .contentType(APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         }
 
         @Test

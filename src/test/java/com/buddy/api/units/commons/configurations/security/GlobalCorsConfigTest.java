@@ -8,35 +8,44 @@ import com.buddy.api.units.UnitTestAbstract;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 class GlobalCorsConfigTest extends UnitTestAbstract {
 
     private static final String KEY = "12345678901234567890123456789012";
 
     @Test
-    @DisplayName("Should create CorsFilter when cors properties are present")
-    void corsFilter_withConfiguredOrigins_shouldCreateFilter() {
+    @DisplayName("Should create CorsConfigurationSource when cors properties are present")
+    void corsConfigurationSource_withConfiguredOrigins_shouldCreateSource() {
         final var cors = new BuddySecurityProperties.CorsProperties(
             List.of("http://localhost:3000", "https://buddyclient.vercel.app")
         );
         final var properties = new BuddySecurityProperties(KEY, "AES/GCM/NoPadding", 128, 12, cors);
         final var config = new GlobalCorsConfig(properties);
 
-        final CorsFilter filter = config.corsFilter();
+        final CorsConfiguration corsConfiguration = allPathsConfiguration(
+            config.corsConfigurationSource()
+        );
 
-        assertThat(filter).isNotNull();
+        assertThat(corsConfiguration.getAllowedOriginPatterns())
+            .containsExactly("http://localhost:3000", "https://buddyclient.vercel.app");
+        assertThat(corsConfiguration.getAllowCredentials()).isTrue();
+        assertThat(corsConfiguration.getAllowedHeaders()).containsExactly(CorsConfiguration.ALL);
+        assertThat(corsConfiguration.getAllowedMethods()).containsExactly(CorsConfiguration.ALL);
     }
 
     @Test
-    @DisplayName("Should create CorsFilter when cors properties or allowed origins are null")
-    void corsFilter_withNullOrigins_shouldCreateFilter() {
+    @DisplayName("Should create CorsConfigurationSource when cors properties or origins are null")
+    void corsConfigurationSource_withNullOrigins_shouldCreateSource() {
         final var propertiesNullCors = new BuddySecurityProperties(
             KEY, "AES/GCM/NoPadding", 128, 12, null
         );
         final var config1 = new GlobalCorsConfig(propertiesNullCors);
 
-        assertThat(config1.corsFilter()).isNotNull();
+        assertThat(allPathsConfiguration(config1.corsConfigurationSource())
+            .getAllowedOriginPatterns()).isNull();
 
         final var corsNullOrigins = new BuddySecurityProperties.CorsProperties(null);
         final var propertiesNullOrigins = new BuddySecurityProperties(
@@ -44,6 +53,12 @@ class GlobalCorsConfigTest extends UnitTestAbstract {
         );
         final var config2 = new GlobalCorsConfig(propertiesNullOrigins);
 
-        assertThat(config2.corsFilter()).isNotNull();
+        assertThat(allPathsConfiguration(config2.corsConfigurationSource())
+            .getAllowedOriginPatterns()).isNull();
+    }
+
+    private CorsConfiguration allPathsConfiguration(final CorsConfigurationSource source) {
+        assertThat(source).isInstanceOf(UrlBasedCorsConfigurationSource.class);
+        return ((UrlBasedCorsConfigurationSource) source).getCorsConfigurations().get("/**");
     }
 }

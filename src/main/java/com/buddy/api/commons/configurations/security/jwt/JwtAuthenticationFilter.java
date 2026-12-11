@@ -1,5 +1,6 @@
 package com.buddy.api.commons.configurations.security.jwt;
 
+import com.buddy.api.commons.exceptions.NotFoundException;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -74,7 +75,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         } catch (JwtException | IllegalArgumentException e) {
             log.warn("JWT validation failed: {}", e.getMessage());
-        } catch (UsernameNotFoundException e) {
+        } catch (UsernameNotFoundException | NotFoundException e) {
             log.warn("User from token not found: {}", e.getMessage());
         }
     }

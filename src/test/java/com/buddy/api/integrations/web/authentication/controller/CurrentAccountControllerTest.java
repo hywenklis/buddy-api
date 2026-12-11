@@ -155,6 +155,7 @@ class CurrentAccountControllerTest extends IntegrationTestAbstract {
             .forField(ACCESS_TOKEN_FIELD, UNAUTHORIZED_MESSAGE)
             .withTotalErrors(1);
         result
+            .andExpect(header().string("WWW-Authenticate", "Bearer"))
             .andExpect(header().string("Access-Control-Allow-Origin", WEB_ORIGIN))
             .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     }
