@@ -17,7 +17,7 @@ O sistema SHALL registrar e comparar a data de emissão de access e refresh toke
 
 #### Scenario: Token emitido antes da revogação no mesmo segundo é rejeitado
 
-- **WHEN** um token foi emitido com `iatMs` anterior ao timestamp registrado em `jwt:revoke_all:<email>` dentro do mesmo segundo civil
+- **WHEN** um token foi emitido com `iatMs` anterior ao timestamp registrado em `buddy-api:jwt:revoke_all:<email>` dentro do mesmo segundo civil
 - **THEN** `JwtAuthenticationFilter` e `AuthServiceImpl.refreshToken` SHALL considerar o token revogado e rejeitar o seu uso.
 
 #### Scenario: Token legado sem claim `iatMs` usa fallback de `iat`

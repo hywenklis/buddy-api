@@ -53,7 +53,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
     private static final Pattern RESET_TOKEN_PATTERN = Pattern.compile("token=([0-9a-f-]{36})");
     private static final String PASSWORD_RECOVERY_OPERATION = "password-recovery";
     private static final String RATE_LIMIT_COUNT_KEY_PREFIX =
-        "rate-limit:count:" + PASSWORD_RECOVERY_OPERATION + ":";
+        "buddy-api:rate-limit:count:" + PASSWORD_RECOVERY_OPERATION + ":";
 
     private String testUserEmail;
     @Autowired
@@ -313,7 +313,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 .email(testUserEmail)
                 .build();
             final var cacheName = forgotPasswordTokenCache.getName();
-            final var cacheKeyPattern = cacheName + "::*";
+            final var cacheKeyPattern = "buddy-api:" + cacheName + ":*";
             final var keysBeforeRequest = redisTemplate.keys(cacheKeyPattern);
 
             mockMvc.perform(post(FORGOT_PASSWORD_URL)
@@ -335,7 +335,8 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 newTokenKeys.removeAll(keysBeforeRequest);
             }
 
-            assertThat(newTokenKeys).hasSize(2).contains(cacheName + "::email:" + testUserEmail);
+            assertThat(newTokenKeys).hasSize(2)
+                .contains("buddy-api:" + cacheName + ":email:" + testUserEmail);
 
             newTokenKeys.forEach(tokenKey -> {
                 final var ttlSeconds = redisTemplate.getExpire(tokenKey);
@@ -343,6 +344,27 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 assertThat(ttlSeconds).isNotNull();
                 assertThat(ttlSeconds).isPositive();
             });
+        }
+
+        @Test
+        @DisplayName("Rate limit buckets should be stored in Redis with TTL")
+        void rateLimitBuckets_shouldExpire() throws Exception {
+            setupSuccessScenario();
+
+            final var request = ForgotPasswordRequest.builder()
+                .email(testUserEmail)
+                .build();
+
+            mockMvc.perform(post(FORGOT_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+
+            waitUntilWireMockReceives(1);
+
+            assertThat(redisTemplate.keys(RATE_LIMIT_COUNT_KEY_PREFIX + "*"))
+                .isNotEmpty()
+                .allSatisfy(key -> assertThat(redisTemplate.getExpire(key)).isPositive());
         }
 
         @Test
