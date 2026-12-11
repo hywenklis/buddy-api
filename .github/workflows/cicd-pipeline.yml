@@ -2,7 +2,7 @@ name: CI/CD Pipeline Completo
 
 on:
   pull_request:
-    types: [ opened, synchronize, reopened, labeled, closed ]
+    types: [ opened, synchronize, reopened, closed ]
     branches:
       - main
       - master
@@ -29,7 +29,7 @@ jobs:
     name: Build PR
     env:
       JAVA_VERSION: '21'
-    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -121,7 +121,7 @@ jobs:
 
   validate_docker_image:
     name: Build Docker Image (PR)
-    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -143,7 +143,7 @@ jobs:
 
   dependency_review:
     name: Dependency Review
-    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -161,7 +161,7 @@ jobs:
 
   codeql_analysis:
     name: CodeQL Analysis
-    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     permissions:
       actions: read
