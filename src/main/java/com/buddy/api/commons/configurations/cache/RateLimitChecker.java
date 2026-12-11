@@ -17,7 +17,8 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @RequiredArgsConstructor
 public class RateLimitChecker {
-    private static final String RATE_LIMIT_COUNT_KEY_PREFIX = "rate-limit:count:";
+    private static final String RATE_LIMIT_COUNT_KEY_PREFIX =
+        CacheKeys.RATE_LIMIT_COUNT_PREFIX;
     private static final String VERIFICATION_OPERATION = "verification";
     private static final String PASSWORD_RECOVERY_OPERATION = "password-recovery";
     private static final String VERIFICATION_LIMIT_MESSAGE =
