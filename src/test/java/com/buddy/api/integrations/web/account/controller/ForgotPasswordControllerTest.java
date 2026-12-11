@@ -8,7 +8,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,7 +23,6 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.HashSet;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -36,6 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -100,7 +99,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath(JSON_PATH_MESSAGE).value(REQUEST_ACCEPTED_MESSAGE));
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
         }
 
         @Test
@@ -162,6 +161,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
             ).forField("rateLimit",
                 "Too many password recovery requests. Please wait a minute before trying again.");
+            waitUntilNotificationEmailSucceeds(maxAttempts);
         }
 
         @Test
@@ -223,7 +223,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(2);
+            waitUntilNotificationEmailSucceeds(2);
         }
 
         @ParameterizedTest
@@ -248,7 +248,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath(JSON_PATH_MESSAGE).value(REQUEST_ACCEPTED_MESSAGE));
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailMatchesWithStatus(1, expectedErrorStatus(errorState));
         }
     }
 
@@ -260,6 +260,8 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
         @DisplayName("Should not leak email existence - same response for existing "
             + "and non-existing emails")
         void shouldNotLeakEmailExistence() throws Exception {
+            setupSuccessScenario();
+
             final var existingRequest = ForgotPasswordRequest.builder()
                 .email(testUserEmail)
                 .build();
@@ -282,6 +284,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
 
             assertThat(response1.getResponse().getStatus())
                 .isEqualTo(response2.getResponse().getStatus());
+            waitUntilNotificationEmailSucceeds(1);
         }
 
         @Test
@@ -297,6 +300,8 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
+
+            waitUntilNotificationEmailSucceeds(1);
         }
     }
 
@@ -321,7 +326,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
 
             final var keysAfterRequest = redisTemplate.keys(cacheKeyPattern);
 
@@ -360,7 +365,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
 
             assertThat(redisTemplate.keys(RATE_LIMIT_COUNT_KEY_PREFIX + "*"))
                 .isNotEmpty()
@@ -382,7 +387,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                         .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isAccepted());
 
-                waitUntilWireMockReceives(i + 1);
+                waitUntilNotificationEmailSucceeds(i + 1);
 
                 if (i < EXPECTED_CALL_COUNT) {
                     clearRateLimitFor(testUserEmail);
@@ -406,7 +411,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
             final String previousToken = sentResetTokens().getFirst();
 
             mockMvc.perform(post(FORGOT_PASSWORD_URL)
@@ -414,7 +419,7 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(2);
+            waitUntilNotificationEmailSucceeds(2);
             final String currentToken = sentResetTokens().stream()
                 .filter(token -> !token.equals(previousToken))
                 .findFirst()
@@ -450,13 +455,15 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
         );
     }
 
-    private void waitUntilWireMockReceives(final int expectedCount) {
-        await()
-            .atMost(5, TimeUnit.SECONDS)
-            .pollInterval(100, TimeUnit.MILLISECONDS)
-            .untilAsserted(() ->
-                verify(expectedCount, postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL)))
+    private int expectedErrorStatus(final String errorState) {
+        return switch (errorState) {
+            case "INTERNAL_SERVER_ERROR_STATE" -> HttpStatus.INTERNAL_SERVER_ERROR.value();
+            case "BAD_REQUEST_STATE" -> HttpStatus.BAD_REQUEST.value();
+            case "UNAUTHORIZED_STATE" -> HttpStatus.UNAUTHORIZED.value();
+            default -> throw new IllegalArgumentException(
+                "Unexpected WireMock error state: " + errorState
             );
+        };
     }
 
     private List<String> sentResetTokens() {

@@ -2,11 +2,7 @@ package com.buddy.api.integrations.web.account.controller;
 
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectBadRequestFrom;
 import static com.buddy.api.customverifications.CustomErrorVerifications.expectNotFoundFrom;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -27,7 +23,6 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -126,7 +121,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(verifyTokenRequest)))
                 .andExpect(status().isBadRequest());
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
         }
 
         @Test
@@ -160,7 +155,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
             AccountEntity updatedAccount = accountRepository
                 .findById(testUser.account().getAccountId()).orElseThrow();
             assertThat(passwordEncoder.matches(newPassword, updatedAccount.getPassword())).isTrue();
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
         }
 
         @Test
@@ -188,7 +183,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                     .equals(testUser.account().getAccountId()))
                 .extracting(SecurityAuditEventEntity::getEventType)
                 .containsExactly(SecurityEventType.PASSWORD_CHANGED);
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
             Mockito.verify(forgotPasswordTokenManager, times(3)).invalidateAllTokens(email);
         }
 
@@ -240,14 +235,5 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
         }
-    }
-
-    private void waitUntilWireMockReceives(final int expectedCount) {
-        await()
-            .atMost(5, TimeUnit.SECONDS)
-            .pollInterval(100, TimeUnit.MILLISECONDS)
-            .untilAsserted(() ->
-                verify(expectedCount, postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL)))
-            );
     }
 }
