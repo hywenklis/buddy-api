@@ -59,7 +59,6 @@ public class Bucket4jConfig {
     public ProxyManager<byte[]> proxyManager(
         final StatefulRedisConnection<byte[], byte[]> connection
     ) {
-        // Sem expiração os buckets ficavam para sempre no Redis (TTL -1).
         return LettuceBasedProxyManager.builderFor(connection.async())
             .withExpirationStrategy(ExpirationAfterWriteStrategy
                 .basedOnTimeForRefillingBucketUpToMax(Duration.ofMinutes(1)))

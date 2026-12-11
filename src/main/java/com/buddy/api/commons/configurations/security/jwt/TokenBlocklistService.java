@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +22,7 @@ public class TokenBlocklistService {
     private static final String RESILIENCE_INSTANCE = "tokenBlocklist";
     private static final String KEY_PREFIX = CacheKeys.APP_PREFIX + "jwt:blocklist:";
     private static final String REVOKE_ALL_PREFIX = CacheKeys.APP_PREFIX + "jwt:revoke_all:";
-    // Chaves antigas, só leitura: remover 30 dias após o deploy (maior TTL possível).
+    // TODO: remover a leitura das chaves legadas 30 dias após o deploy (issue de limpeza).
     private static final String LEGACY_KEY_PREFIX = "jwt:blocklist:";
     private static final String LEGACY_REVOKE_ALL_PREFIX = "jwt:revoke_all:";
     private static final int HEX_SINGLE_DIGIT_LENGTH = 1;
@@ -47,8 +49,9 @@ public class TokenBlocklistService {
     @Retry(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackIsBlocked")
     public boolean isBlocked(final String token) {
         final String hash = tokenHash(token);
-        return Boolean.TRUE.equals(redisTemplate.hasKey(KEY_PREFIX + hash))
-            || Boolean.TRUE.equals(redisTemplate.hasKey(LEGACY_KEY_PREFIX + hash));
+        final Long found = redisTemplate.countExistingKeys(
+            List.of(KEY_PREFIX + hash, LEGACY_KEY_PREFIX + hash));
+        return found != null && found > 0;
     }
 
     public boolean fallbackIsBlocked(final String token, final Throwable ex) {
@@ -76,15 +79,12 @@ public class TokenBlocklistService {
 
     @Retry(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackIsUserTokensRevoked")
     public boolean isUserTokensRevoked(final String email, final long issuedAtEpochMilli) {
-        String revokedTimestampStr = redisTemplate.opsForValue().get(REVOKE_ALL_PREFIX + email);
-        if (revokedTimestampStr == null) {
-            revokedTimestampStr = redisTemplate.opsForValue().get(LEGACY_REVOKE_ALL_PREFIX + email);
-        }
-        if (revokedTimestampStr != null) {
-            long revokedTimestamp = Long.parseLong(revokedTimestampStr);
-            return issuedAtEpochMilli < revokedTimestamp;
-        }
-        return false;
+        final List<String> revokedAt = redisTemplate.opsForValue().multiGet(
+            List.of(REVOKE_ALL_PREFIX + email, LEGACY_REVOKE_ALL_PREFIX + email));
+        return revokedAt != null && revokedAt.stream()
+            .filter(Objects::nonNull)
+            .mapToLong(Long::parseLong)
+            .anyMatch(timestamp -> issuedAtEpochMilli < timestamp);
     }
 
     public boolean fallbackIsUserTokensRevoked(final String email,

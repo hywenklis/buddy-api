@@ -347,6 +347,27 @@ class ForgotPasswordControllerTest extends IntegrationTestAbstract {
         }
 
         @Test
+        @DisplayName("Rate limit buckets should be stored in Redis with TTL")
+        void rateLimitBuckets_shouldExpire() throws Exception {
+            setupSuccessScenario();
+
+            final var request = ForgotPasswordRequest.builder()
+                .email(testUserEmail)
+                .build();
+
+            mockMvc.perform(post(FORGOT_PASSWORD_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isAccepted());
+
+            waitUntilWireMockReceives(1);
+
+            assertThat(redisTemplate.keys(RATE_LIMIT_COUNT_KEY_PREFIX + "*"))
+                .isNotEmpty()
+                .allSatisfy(key -> assertThat(redisTemplate.getExpire(key)).isPositive());
+        }
+
+        @Test
         @DisplayName("Multiple password recovery requests should be accepted")
         void multipleRequests_shouldBeAcceptedAcrossRateLimitWindows() throws Exception {
             setupSuccessScenario();
