@@ -1,6 +1,5 @@
 package com.buddy.api.integrations.clients.manager;
 
-import com.buddy.api.integrations.clients.configs.FeignConfig;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
 import com.buddy.api.integrations.clients.manager.request.ManagerGatewayRequest;
 import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
@@ -11,8 +10,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 @FeignClient(
     name = "managerClient",
-    url = "${manager.api.base-url}",
-    configuration = FeignConfig.class
+    url = "${manager.api.base-url}"
 )
 public interface ManagerClient {
     @PostMapping("/v1/auth/login")

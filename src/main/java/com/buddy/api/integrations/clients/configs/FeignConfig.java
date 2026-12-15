@@ -1,12 +1,28 @@
 package com.buddy.api.integrations.clients.configs;
 
+import com.buddy.api.commons.configurations.properties.FeignProperties;
 import com.buddy.api.integrations.clients.configs.error.CustomErrorDecoder;
+import feign.Logger;
+import feign.Request;
 import feign.codec.ErrorDecoder;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
-@Configuration
 public class FeignConfig {
+
+    @Bean
+    public Request.Options feignRequestOptions(final FeignProperties properties) {
+        return new Request.Options(
+            Duration.ofMillis(properties.connectTimeoutMs()),
+            Duration.ofMillis(properties.readTimeoutMs()),
+            properties.followRedirects()
+        );
+    }
+
+    @Bean
+    public Logger.Level feignLoggerLevel(final FeignProperties properties) {
+        return properties.loggerLevel();
+    }
 
     @Bean
     public ErrorDecoder customErrorDecoder() {

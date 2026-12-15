@@ -178,6 +178,19 @@ tasks.named('checkstyleTest').configure {
     dependsOn tasks.named('compileTestJava')
 }
 
+tasks.register('checkMainComments', Checkstyle) {
+    group = 'verification'
+    description = 'Prohibits explanatory and block comments in main Java sources, allowing only traceable TODO and Checkstyle directives.'
+    source = sourceSets.main.java
+    classpath = files()
+    checkstyleClasspath = configurations.checkstyle
+    configFile = file("${rootProject.projectDir}/config/checkstyle/checkstyle-main-comments.xml")
+    maxWarnings = 0
+    ignoreFailures = false
+    showViolations = true
+    dependsOn tasks.named('compileJava')
+}
+
 tasks.register('checkTestComments', Checkstyle) {
     group = 'verification'
     description = 'Prohibits line and block comments in test Java sources.'
@@ -192,6 +205,7 @@ tasks.register('checkTestComments', Checkstyle) {
 }
 
 tasks.named('check').configure {
+    dependsOn tasks.named('checkMainComments')
     dependsOn tasks.named('checkTestComments')
 }
 
