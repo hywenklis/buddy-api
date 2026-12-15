@@ -2,6 +2,13 @@ spring:
   profiles:
     active: local
 
+buddy:
+  feign:
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+    follow-redirects: false
+    logger-level: BASIC
+
 resilience4j:
   retry:
     instances:
