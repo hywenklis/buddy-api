@@ -39,6 +39,8 @@ public class AuthServiceImpl implements AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
     private static final String REFRESH_TOKEN_FIELD = "refresh-token";
+    private static final String INVALID_REFRESH_TOKEN_MSG =
+        "Invalid refresh token or token expired";
 
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
@@ -51,20 +53,21 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthDto authenticate(final AuthDto authDto) {
         UserDetails userDetails = authenticateUser(authDto.email(), authDto.password());
+        final String normalizedEmail = userDetails.getUsername();
         List<String> profileAuthorities = extractAuthorities(userDetails);
-        List<ProfileDto> filteredProfiles = fetchAndFilterProfiles(userDetails.getUsername());
+        List<ProfileDto> filteredProfiles = fetchAndFilterProfiles(normalizedEmail);
 
-        String accessToken = jwtUtil.generateAccessToken(authDto.email(), profileAuthorities);
+        String accessToken = jwtUtil.generateAccessToken(normalizedEmail, profileAuthorities);
         String refreshToken = jwtUtil.generateRefreshToken(
-            authDto.email(),
+            normalizedEmail,
             UUID.randomUUID().toString()
         );
 
-        updateAccount.updateLastLogin(userDetails.getUsername(), LocalDateTime.now());
-        log.info("Authentication successful for user: {}", authDto.email());
+        updateAccount.updateLastLogin(normalizedEmail, LocalDateTime.now());
+        log.info("Authentication successful for user: {}", normalizedEmail);
 
         return new AuthDto(
-            authDto.email(),
+            normalizedEmail,
             null,
             filteredProfiles,
             accessToken,
@@ -85,43 +88,59 @@ public class AuthServiceImpl implements AuthService {
 
             if (blocklistService.isBlocked(refreshToken)) {
                 log.warn("Attempt to use blocked refresh token");
-                throw new AuthenticationException("Invalid refresh token or token expired",
+                throw new AuthenticationException(INVALID_REFRESH_TOKEN_MSG,
                     REFRESH_TOKEN_FIELD);
             }
 
-
-            String email = jwtUtil.getEmailFromToken(refreshToken);
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
-            long issuedAtMs = jwtUtil.getIssuedAtMillisFromToken(refreshToken);
-            if (blocklistService.isUserTokensRevoked(email, issuedAtMs)) {
-                log.warn("Global token revocation triggered for email: {}", email);
+            final String tokenSubject = jwtUtil.getEmailFromToken(refreshToken);
+            if (tokenSubject == null || tokenSubject.isBlank()) {
+                log.warn("Refresh token subject is null or blank");
                 throw new AuthenticationException(
-                    "Invalid refresh token or token expired",
+                    INVALID_REFRESH_TOKEN_MSG,
                     REFRESH_TOKEN_FIELD
                 );
             }
 
-            if (!jwtUtil.validateToken(refreshToken, email)) {
-                log.warn("Invalid refresh token for email: {}", email);
+            final String normalizedEmail = new EmailAddress(tokenSubject).value();
+            UserDetails userDetails = userDetailsService.loadUserByUsername(normalizedEmail);
+
+            long issuedAtMs = jwtUtil.getIssuedAtMillisFromToken(refreshToken);
+            if (blocklistService.isUserTokensRevoked(normalizedEmail, issuedAtMs)) {
+                log.warn("Global token revocation triggered for email: {}", normalizedEmail);
+                throw new AuthenticationException(
+                    INVALID_REFRESH_TOKEN_MSG,
+                    REFRESH_TOKEN_FIELD
+                );
+            }
+
+            if (!jwtUtil.validateToken(refreshToken, tokenSubject)) {
+                log.warn("Invalid refresh token for email: {}", normalizedEmail);
                 throw new AuthenticationException("Invalid refresh token", REFRESH_TOKEN_FIELD);
             }
 
+            final String canonicalEmail = userDetails.getUsername();
+            if (!normalizedEmail.equals(canonicalEmail)) {
+                log.warn("Token subject mismatch for email: {}", normalizedEmail);
+                throw new AuthenticationException(
+                    INVALID_REFRESH_TOKEN_MSG,
+                    REFRESH_TOKEN_FIELD
+                );
+            }
             List<String> authorities = extractAuthorities(userDetails);
-            String newAccessToken = jwtUtil.generateAccessToken(email, authorities);
+            String newAccessToken = jwtUtil.generateAccessToken(canonicalEmail, authorities);
             String newRefreshToken = jwtUtil.generateRefreshToken(
-                email,
+                canonicalEmail,
                 UUID.randomUUID().toString()
             );
 
             blockToken(refreshToken);
 
-            log.info("Refresh token successful for email: {}", email);
-            return new AuthDto(email, null, null, newAccessToken, newRefreshToken);
+            log.info("Refresh token successful for email: {}", canonicalEmail);
+            return new AuthDto(canonicalEmail, null, null, newAccessToken, newRefreshToken);
         } catch (JwtException e) {
             log.error("Error refreshing token: {}", e.getMessage());
             throw new AuthenticationException(
-                "Invalid refresh token or token expired",
+                INVALID_REFRESH_TOKEN_MSG,
                 REFRESH_TOKEN_FIELD
             );
         }

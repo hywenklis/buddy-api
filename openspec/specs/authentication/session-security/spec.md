@@ -104,3 +104,26 @@ O sistema SHALL limitar `POST /v1/auth/refresh` pela operação `refreshToken` d
 - **WHEN** um cliente sem refresh token válido excede o limite da operação `refreshToken` pelo seu IP
 - **THEN** o sistema SHALL responder `429 Too Many Requests` a esse cliente
 - **AND** um usuário com refresh token válido SHALL continuar recebendo `204 No Content`.
+
+### Requirement: Canonical Lowercase Email Subject in Session Tokens
+
+O sistema SHALL emitir o access token e o refresh token com o e-mail canônico normalizado em minúsculas (`EmailAddress.value()`) na claim `sub`, tanto no login (`POST /v1/auth/login`) quanto na renovação de sessão (`POST /v1/auth/refresh`), e SHALL aceitar e recuperar refresh tokens legados emitidos com `sub` em maiúsculas ou caixa mista.
+
+#### Scenario: Login com e-mail em maiúsculas emite sessão autenticável
+
+- **WHEN** um cliente envia credenciais válidas para `POST /v1/auth/login` com o e-mail em maiúsculas ou caixa mista (por exemplo `FULANO@EXAMPLE.COM`)
+- **THEN** o sistema SHALL autenticar a conta usando o e-mail normalizado em `UserDetails.getUsername()`
+- **AND** o `access_token` e o `refresh_token` emitidos SHALL conter o e-mail normalizado em minúsculas (`fulano@example.com`) na claim `sub`
+- **AND** o `access_token` emitido SHALL autenticar requisições protegidas como `GET /v1/auth/me`.
+
+#### Scenario: Refresh com token legado contendo subject em maiúsculas normaliza a nova sessão
+
+- **WHEN** um cliente envia para `POST /v1/auth/refresh` um refresh token válido e não revogado cuja claim `sub` contém letras maiúsculas
+- **THEN** o sistema SHALL normalizar o e-mail extraído via `EmailAddress` para carregar o usuário e verificar a revogação global em `TokenBlocklistService`
+- **AND** o sistema SHALL validar o refresh token recebido contra o `sub` original do token antes de rotacioná-lo
+- **AND** o sistema SHALL responder `204 No Content` emitindo novos `access_token` e `refresh_token` com `sub` em minúsculas (`UserDetails.getUsername()`), aceitos em `GET /v1/auth/me`.
+
+#### Scenario: Refresh com subject nulo ou em branco falha fechado
+
+- **WHEN** `POST /v1/auth/refresh` recebe um refresh token cuja claim `sub` está ausente ou em branco
+- **THEN** o sistema SHALL rejeitar a requisição com `401 Unauthorized` sem emitir cookies de sessão.

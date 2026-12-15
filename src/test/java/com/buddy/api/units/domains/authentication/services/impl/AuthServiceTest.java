@@ -139,9 +139,56 @@ class AuthServiceTest extends UnitTestAbstract {
     }
 
     @Test
+    @DisplayName("Should issue tokens with normalized lowercase email "
+        + "when login email is uppercase")
+    void should_authenticate_with_uppercase_email_and_emit_normalized_tokens() {
+        final var uppercaseEmail = "FULANO@EXAMPLE.COM";
+        final var normalizedEmail = "fulano@example.com";
+        final var password = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var authDto = AuthDto.builder()
+            .email(uppercaseEmail)
+            .password(password)
+            .build();
+
+        final var userDetails = new User(
+            normalizedEmail,
+            password,
+            List.of(new SimpleGrantedAuthority(ProfileTypeEnum.USER.name()))
+        );
+        final var activeProfile = ProfileBuilder.profileDto().isDeleted(false).build();
+
+        when(authResult.getPrincipal()).thenReturn(userDetails);
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+            .thenReturn(authResult);
+        when(findProfile.findByAccountEmail(new EmailAddress(normalizedEmail)))
+            .thenReturn(List.of(activeProfile));
+        when(jwtUtil.generateAccessToken(
+            normalizedEmail,
+            List.of(ProfileTypeEnum.USER.name())
+        )).thenReturn(ACCESS_TOKEN);
+        when(jwtUtil.generateRefreshToken(eq(normalizedEmail), anyString()))
+            .thenReturn(REFRESH_TOKEN);
+
+        AuthDto result = authService.authenticate(authDto);
+
+        assertThat(result).isNotNull();
+        assertThat(result.email()).isEqualTo(normalizedEmail);
+        assertThat(result.accessToken()).isEqualTo(ACCESS_TOKEN);
+        assertThat(result.refreshToken()).isEqualTo(REFRESH_TOKEN);
+        assertThat(result.profiles()).isEqualTo(List.of(activeProfile));
+
+        verify(findProfile, times(1)).findByAccountEmail(new EmailAddress(normalizedEmail));
+        verify(updateAccount, times(1))
+            .updateLastLogin(eq(normalizedEmail), any(LocalDateTime.class));
+        verify(jwtUtil, times(1))
+            .generateAccessToken(normalizedEmail, List.of(ProfileTypeEnum.USER.name()));
+        verify(jwtUtil, times(1)).generateRefreshToken(eq(normalizedEmail), anyString());
+    }
+
+    @Test
     @DisplayName("Should refresh token successfully and return new AuthDto")
     void should_refresh_token_successfully() {
-        var email = RandomEmailUtils.generateValidEmail();
+        var email = RandomEmailUtils.generateValidEmailAddress().value();
         UserDetails userDetails = new User(
             email,
             RandomStringUtils.secure().nextAlphanumeric(10),
@@ -186,10 +233,87 @@ class AuthServiceTest extends UnitTestAbstract {
     }
 
     @Test
+    @DisplayName("Should refresh legacy uppercase subject token and emit normalized tokens")
+    void should_refresh_legacy_uppercase_subject_token_and_emit_normalized_tokens() {
+        final var legacySubject = "FULANO@EXAMPLE.COM";
+        final var normalizedEmail = "fulano@example.com";
+        final var userDetails = new User(
+            normalizedEmail,
+            RandomStringUtils.secure().nextAlphanumeric(10),
+            List.of(new SimpleGrantedAuthority(ProfileTypeEnum.USER.name()))
+        );
+
+        when(jwtUtil.extractRefreshToken(request)).thenReturn(Optional.of(REFRESH_TOKEN));
+        when(blocklistService.isBlocked(REFRESH_TOKEN)).thenReturn(false);
+        when(jwtUtil.getEmailFromToken(REFRESH_TOKEN)).thenReturn(legacySubject);
+        when(userDetailsService.loadUserByUsername(normalizedEmail)).thenReturn(userDetails);
+        when(jwtUtil.getIssuedAtMillisFromToken(REFRESH_TOKEN)).thenReturn(1000000L);
+        when(blocklistService.isUserTokensRevoked(normalizedEmail, 1000000L)).thenReturn(false);
+        when(jwtUtil.validateToken(REFRESH_TOKEN, legacySubject)).thenReturn(true);
+        when(jwtUtil.generateAccessToken(normalizedEmail, List.of(ProfileTypeEnum.USER.name())))
+            .thenReturn(ACCESS_TOKEN);
+        when(jwtUtil.generateRefreshToken(eq(normalizedEmail), anyString()))
+            .thenReturn("new-refresh-token");
+        when(jwtUtil.getExpirationInstantAllowingExpired(REFRESH_TOKEN))
+            .thenReturn(Optional.of(Instant.now().plusSeconds(3600)));
+
+        AuthDto result = authService.refreshToken(request);
+
+        assertThat(result).isNotNull();
+        assertThat(result.email()).isEqualTo(normalizedEmail);
+        assertThat(result.password()).isNull();
+        assertThat(result.profiles()).isNull();
+        assertThat(result.accessToken()).isEqualTo(ACCESS_TOKEN);
+        assertThat(result.refreshToken()).isEqualTo("new-refresh-token");
+
+        verify(userDetailsService, times(1)).loadUserByUsername(normalizedEmail);
+        verify(blocklistService, times(1)).isUserTokensRevoked(normalizedEmail, 1000000L);
+        verify(jwtUtil, times(1)).validateToken(REFRESH_TOKEN, legacySubject);
+        verify(jwtUtil, times(1))
+            .generateAccessToken(normalizedEmail, List.of(ProfileTypeEnum.USER.name()));
+        verify(jwtUtil, times(1)).generateRefreshToken(eq(normalizedEmail), anyString());
+        verify(blocklistService, times(1)).blockToken(eq(REFRESH_TOKEN), anyLong());
+    }
+
+    @Test
+    @DisplayName("Should throw AuthenticationException when refresh token subject is null")
+    void should_throw_auth_exception_when_refresh_token_subject_is_null() {
+        when(jwtUtil.extractRefreshToken(request)).thenReturn(Optional.of(REFRESH_TOKEN));
+        when(blocklistService.isBlocked(REFRESH_TOKEN)).thenReturn(false);
+        when(jwtUtil.getEmailFromToken(REFRESH_TOKEN)).thenReturn(null);
+
+        assertThatThrownBy(() -> authService.refreshToken(request))
+            .isInstanceOf(AuthenticationException.class)
+            .hasMessage("Invalid refresh token or token expired")
+            .hasFieldOrPropertyWithValue("fieldName", "refresh-token");
+
+        verifyNoInteractions(userDetailsService);
+        verify(jwtUtil, never()).validateToken(any(), any());
+        verify(jwtUtil, never()).generateAccessToken(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should throw AuthenticationException when refresh token subject is blank")
+    void should_throw_auth_exception_when_refresh_token_subject_is_blank() {
+        when(jwtUtil.extractRefreshToken(request)).thenReturn(Optional.of(REFRESH_TOKEN));
+        when(blocklistService.isBlocked(REFRESH_TOKEN)).thenReturn(false);
+        when(jwtUtil.getEmailFromToken(REFRESH_TOKEN)).thenReturn("   ");
+
+        assertThatThrownBy(() -> authService.refreshToken(request))
+            .isInstanceOf(AuthenticationException.class)
+            .hasMessage("Invalid refresh token or token expired")
+            .hasFieldOrPropertyWithValue("fieldName", "refresh-token");
+
+        verifyNoInteractions(userDetailsService);
+        verify(jwtUtil, never()).validateToken(any(), any());
+        verify(jwtUtil, never()).generateAccessToken(any(), any());
+    }
+
+    @Test
     @DisplayName("Should throw AuthenticationException when blockToken "
         + "fails with JwtException during refreshToken")
     void should_throw_auth_exception_when_block_token_fails_with_jwt_exception() {
-        var email = RandomEmailUtils.generateValidEmail();
+        var email = RandomEmailUtils.generateValidEmailAddress().value();
         UserDetails userDetails = new User(
             email,
             RandomStringUtils.secure().nextAlphanumeric(10),
@@ -219,7 +343,7 @@ class AuthServiceTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should throw AuthenticationException when global token revocation is triggered")
     void should_throw_exception_when_global_token_revoked() {
-        var email = RandomEmailUtils.generateValidEmail();
+        var email = RandomEmailUtils.generateValidEmailAddress().value();
         UserDetails userDetails = new User(
             email,
             RandomStringUtils.secure().nextAlphanumeric(10),
@@ -266,7 +390,7 @@ class AuthServiceTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should throw IllegalArgumentException when refresh token is invalid")
     void should_throw_exception_when_refresh_token_invalid() {
-        var email = RandomEmailUtils.generateValidEmail();
+        var email = RandomEmailUtils.generateValidEmailAddress().value();
         UserDetails userDetails = new User(
             email,
             RandomStringUtils.secure().nextAlphanumeric(10),
