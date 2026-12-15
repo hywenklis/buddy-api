@@ -14,7 +14,7 @@
         </module>
         <module name="MatchXpath">
             <property name="query"
-                      value="//BLOCK_COMMENT_BEGIN | //SINGLE_LINE_COMMENT[COMMENT_CONTENT[not(matches(@text, '^\s*(TODO\s*:\s*\S|CHECKSTYLE\.(OFF|ON|SUPPRESS):\s*[A-Za-z0-9_|]+($|\s))'))]]"/>
+                      value="//BLOCK_COMMENT_BEGIN | //SINGLE_LINE_COMMENT[COMMENT_CONTENT[not(matches(replace(@text, '(\\r\\n|\\n|\\r)$', ''), '^\s*(TODO\s*:\s*\S|CHECKSTYLE\.(OFF|ON|SUPPRESS):\s*[A-Za-z0-9_|]+($|\s))'))]]"/>
             <message key="matchxpath.match"
                      value="Comentarios explicativos e de bloco sao proibidos em src/main/java; escreva codigo autodescritivo e use apenas // TODO: rastreavel quando necessario."/>
         </module>
