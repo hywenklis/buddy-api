@@ -25,7 +25,7 @@ context: |
   - `@RateLimited` usa buckets por operação/e-mail (e também por operação/IP quando `useIp = true`) se `emailSpel` resolve um e-mail; sem e-mail, usa o bucket por operação/usuário da fonte declarada em `userKey` (`AUTHENTICATED_USER` ou `REFRESH_TOKEN`, só com usuário verificado) e, sem usuário, volta para o bucket por operação/IP, mesmo com `useIp = false`.
 
   Quality gates automatizados (não duplicar como prosa):
-  - `./gradlew build` valida: ArchUnit (`src/test/java/com/buddy/api/architecture/` — isolamento de repositories DDD, isolamento da camada `web`, disciplina de `record`), `OpenApiContractIntegrationTest` (`docs/openapi/openapi.json`), Checkstyle 13.3.0 (`maxWarnings = 0`), `checkTestComments` (zero comentários em `src/test/java`), SpotBugs (`Effort.MAX`, `Confidence.HIGH`, FindSecBugs) e PMD 7.22.0.
+  - `./gradlew build` valida: ArchUnit (`src/test/java/com/buddy/api/architecture/` — isolamento de repositories DDD, isolamento da camada `web`, disciplina de `record`), `OpenApiContractIntegrationTest` (`docs/openapi/openapi.json`), Checkstyle 13.3.0 (`maxWarnings = 0`), `checkMainComments` (proibição de comentários explicativos e de bloco em `src/main/java`, permitindo apenas `// TODO` rastreável e diretivas `CHECKSTYLE.*`), `checkTestComments` (zero comentários em `src/test/java`), SpotBugs (`Effort.MAX`, `Confidence.HIGH`, FindSecBugs) e PMD 7.22.0.
   - Verificação em runtime local usa o Feature Map em `docs/verification/` e o driver `scripts/verify/VerifyRuntime.java` contra `compose.yml` + `./gradlew seedLocal`.
   - CI (`validate_pr`) executa ainda `openspec validate --specs --strict`, `oasdiff` (breaking changes contra `docs/openapi/openapi.json` da branch base), CodeQL e Dependency Review; actions no GitHub devem permanecer pinadas por commit SHA com `permissions: read-all` e `persist-credentials: false`.
 
@@ -58,7 +58,7 @@ rules:
 operations:
   apply:
     guidance:
-      - Cumprir Checkstyle 13.3.0, `checkTestComments`, ArchUnit, `OpenApiContractIntegrationTest`, SpotBugs/FindSecBugs e PMD 7.22.0 em todo código criado ou alterado.
+      - Cumprir Checkstyle 13.3.0, `checkMainComments`, `checkTestComments`, ArchUnit, `OpenApiContractIntegrationTest`, SpotBugs/FindSecBugs e PMD 7.22.0 em todo código criado ou alterado.
       - Encapsular validações e exceções de domínio dentro da implementação de serviço (`domains.<context>.services.impl`), não nos chamadores.
       - Se a mudança alterar endpoints ou schemas HTTP intencionalmente, regenerar `docs/openapi/openapi.json` com `./gradlew test --tests "*OpenApiContractIntegrationTest" -Dopenapi.update=true`.
       - Rodar `./gradlew test` ao concluir implementações por camada e obrigatoriamente rodar `./gradlew build` antes de dar a change como concluída.
