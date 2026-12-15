@@ -2,9 +2,23 @@
 
 ## Purpose
 
-Integrar a validação estrita das especificações OpenSpec no CI, proibir deterministicamente comentários em código de teste e eliminar artefatos órfãos e instruções duplicadas em prosa já garantidas por ferramenta.
+Integrar a validação estrita das especificações OpenSpec no CI, proibir deterministicamente comentários explicativos em código de produção e comentários em código de teste e eliminar artefatos órfãos e instruções duplicadas em prosa já garantidas por ferramenta.
 
 ## Requirements
+
+### Requirement: Deterministic Prohibition of Explanatory Comments in Production Code
+
+O build do sistema SHALL proibir deterministicamente comentários de bloco/Javadoc (`/* ... */`, `/** ... */`) e comentários de linha explicativos (`// ...`) em arquivos Java sob `src/main/java`, permitindo apenas comentários `// TODO` rastreáveis e diretivas de supressão `// CHECKSTYLE.OFF`, `// CHECKSTYLE.ON` e `// CHECKSTYLE.SUPPRESS`.
+
+#### Scenario: Código de produção sem comentários explicativos ou com TODO rastreável
+
+- **WHEN** os arquivos Java em `src/main/java` não contêm comentários de bloco/Javadoc e possuem apenas código autodescritivo, comentários `// TODO` rastreáveis ou diretivas `// CHECKSTYLE.(OFF|ON|SUPPRESS)`
+- **THEN** a tarefa `checkMainComments` no build SHALL passar com zero violações e zero warnings.
+
+#### Scenario: Adição de comentário explicativo ou de bloco em código de produção
+
+- **WHEN** um desenvolvedor ou agente insere um comentário explicativo (`// ...` que não seja `TODO` nem diretiva `CHECKSTYLE.*`) ou qualquer comentário de bloco/Javadoc (`/* ... */`, `/** ... */`) em `src/main/java`
+- **THEN** a tarefa `checkMainComments` SHALL falhar o build indicando o arquivo, a linha e a instrução de que comentários explicativos são proibidos em `src/main/java`, sendo permitido apenas `// TODO` rastreável.
 
 ### Requirement: Deterministic Prohibition of Comments in Test Code
 
