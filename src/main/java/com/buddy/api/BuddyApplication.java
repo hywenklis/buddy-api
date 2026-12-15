@@ -1,5 +1,6 @@
 package com.buddy.api;
 
+import com.buddy.api.integrations.clients.configs.FeignConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -15,7 +16,10 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @EnableJpaRepositories
 @ConfigurationPropertiesScan(basePackages = "com.buddy.api.commons.configurations.properties")
 @EnableCaching
-@EnableFeignClients(basePackages = "com.buddy.api.integrations.clients")
+@EnableFeignClients(
+    basePackages = "com.buddy.api.integrations.clients",
+    defaultConfiguration = FeignConfig.class
+)
 @EnableAsync
 public class BuddyApplication {
 
