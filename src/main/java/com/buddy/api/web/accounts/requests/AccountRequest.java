@@ -1,5 +1,6 @@
 package com.buddy.api.web.accounts.requests;
 
+import com.buddy.api.commons.configurations.annotations.NotDisposableEmail;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -14,6 +15,7 @@ public record AccountRequest(
     @Schema(description = "Account email", example = "account@email.com")
     @NotBlank(message = "Account email is mandatory")
     @Email(message = "Account email must be a valid email address")
+    @NotDisposableEmail(message = "Account email cannot use a disposable domain")
     String email,
 
     @Schema(description = "Account phoneNumber", example = "000000000")

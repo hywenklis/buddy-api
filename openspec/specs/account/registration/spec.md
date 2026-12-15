@@ -60,6 +60,21 @@ O sistema SHALL recusar o cadastro quando já existe uma conta com o mesmo e-mai
 - **THEN** `CreateAccountImpl` SHALL lançar `EmailAlreadyRegisteredException` retornando `400 Bad Request` no campo `email` com a mensagem `"Account email already registered"`
 - **AND** nenhuma conta nova SHALL ser persistida nem e-mail de verificação disparado.
 
+### Requirement: Disposable Email Domain Blocking
+
+O sistema SHALL recusar o cadastro na borda quando `email` em `AccountRequest` pertence a um domínio de e-mail descartável/temporário (ou subdomínio de domínio bloqueado), validando com `@NotDisposableEmail` contra a lista sincronizada em memória via `RestClient` e `@Scheduled` a partir de `buddy.security.disposable-email.blocklist-url` (padrão: lista oficial `disposable-email-domains`, sem arquivo estático versionado no repositório).
+
+#### Scenario: E-mail com domínio descartável
+
+- **WHEN** `email` utiliza um domínio descartável presente na blocklist sincronizada (ou um subdomínio dele), ignorando maiúsculas e minúsculas
+- **THEN** o sistema SHALL retornar `400 Bad Request` no campo `email` com a mensagem `"Account email cannot use a disposable domain"`
+- **AND** nenhuma conta SHALL ser persistida para o `email` enviado.
+
+#### Scenario: Falha ou timeout ao sincronizar blocklist remota (fail-open)
+
+- **WHEN** a consulta HTTP para `buddy.security.disposable-email.blocklist-url` falha, retorna erro HTTP ou excede o timeout configurado
+- **THEN** `DisposableEmailBlocklistService` SHALL registrar aviso em log, preservar o conjunto já carregado em memória quando existente e manter o cadastro operacional em modo fail-open sem lançar exceção.
+
 ### Requirement: Registration Rate Limiting
 
 O sistema SHALL proteger `POST /v1/accounts/register` com `@RateLimited` na operação `registration`.
