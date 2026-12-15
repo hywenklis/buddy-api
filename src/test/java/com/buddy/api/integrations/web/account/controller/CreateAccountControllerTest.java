@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.buddy.api.commons.configurations.annotations.validators.DisposableEmailBlocklistService;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.domains.valueobjects.EmailAddress;
 import com.buddy.api.integrations.IntegrationTestAbstract;
@@ -19,15 +20,25 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import java.util.Locale;
 import java.util.Optional;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 @DisplayName("POST /v1/accounts/register")
 class CreateAccountControllerTest extends IntegrationTestAbstract {
     private static final String ACCOUNT_REGISTER_URL = "/v1/accounts/register";
+
+    @Autowired
+    private DisposableEmailBlocklistService disposableEmailBlocklistService;
+
+    @AfterEach
+    void resetDisposableBlocklist() {
+        disposableEmailBlocklistService.clear();
+    }
 
     @Test
     @DisplayName("Should register a new account successfully and dispatch verification email")
@@ -70,6 +81,12 @@ class CreateAccountControllerTest extends IntegrationTestAbstract {
     void should_not_register_account_with_disposable_email_domain(
         final String disposableEmail
     ) throws Exception {
+        wireMockServer.stubFor(WireMock.get(WireMock.urlEqualTo("/disposable-email-blocklist.conf"))
+            .willReturn(WireMock.aResponse()
+                .withStatus(200)
+                .withBody("mailinator.com\n10minutemail.com\n")));
+        disposableEmailBlocklistService.refresh();
+
         var request = validAccountRequest()
             .email(disposableEmail)
             .build();

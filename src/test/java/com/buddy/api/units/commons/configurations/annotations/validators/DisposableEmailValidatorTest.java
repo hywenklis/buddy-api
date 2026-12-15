@@ -1,48 +1,50 @@
 package com.buddy.api.units.commons.configurations.annotations.validators;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import com.buddy.api.commons.configurations.annotations.validators.DisposableEmailBlocklistService;
 import com.buddy.api.commons.configurations.annotations.validators.DisposableEmailValidator;
-import com.buddy.api.commons.configurations.properties.DisposableEmailProperties;
 import com.buddy.api.units.UnitTestAbstract;
 import jakarta.validation.ConstraintValidatorContext;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.DefaultResourceLoader;
 
 class DisposableEmailValidatorTest extends UnitTestAbstract {
 
+    private static final Set<String> BLOCKED_DOMAINS = Set.of(
+        "mailinator.com",
+        "10minutemail.com",
+        "yopmail.com"
+    );
+
     @Mock
     private ConstraintValidatorContext context;
+
+    @Mock
+    private DisposableEmailBlocklistService blocklistService;
 
     private DisposableEmailValidator validator;
 
     @BeforeEach
     void setUp() {
-        validator = new DisposableEmailValidator(
-            new DisposableEmailProperties(null),
-            new DefaultResourceLoader()
-        );
+        validator = new DisposableEmailValidator(blocklistService);
     }
 
     @DisplayName("Should allow regular non-disposable email domains")
     @ParameterizedTest
-    @ValueSource(strings = {"user@gmail.com", "test@example.com"})
+    @ValueSource(strings = {"user@gmail.com", "test@example.com", "user@notmailinator.com"})
     void shouldAllowRegularDomains(final String email) {
+        stubBlockedDomains();
+
         assertThat(validator.isValid(email, context)).isTrue();
     }
 
@@ -54,24 +56,32 @@ class DisposableEmailValidatorTest extends UnitTestAbstract {
         "test@yopmail.com"
     })
     void shouldRejectDisposableDomains(final String email) {
+        stubBlockedDomains();
+
         assertThat(validator.isValid(email, context)).isFalse();
     }
 
     @DisplayName("Should normalize case and surrounding whitespace when validating domain")
     @Test
     void shouldNormalizeCaseAndWhitespace() {
+        stubBlockedDomains();
+
         assertThat(validator.isValid(" USER@MAILINATOR.COM ", context)).isFalse();
     }
 
     @DisplayName("Should reject subdomains of blocked disposable domains")
     @Test
     void shouldRejectSubdomainsOfBlockedDomains() {
-        assertThat(validator.isValid("foo@sub.mailinator.com", context)).isFalse();
+        stubBlockedDomains();
+
+        assertThat(validator.isValid("foo@sub.deep.mailinator.com", context)).isFalse();
     }
 
     @DisplayName("Should reject disposable domain with trailing dot")
     @Test
     void shouldRejectDisposableDomainWithTrailingDot() {
+        stubBlockedDomains();
+
         assertThat(validator.isValid("user@mailinator.com.", context)).isFalse();
     }
 
@@ -81,53 +91,13 @@ class DisposableEmailValidatorTest extends UnitTestAbstract {
     @ValueSource(strings = {"   ", "invalid-email", "user@", "@mailinator.com", "user@."})
     void shouldReturnTrueForNullBlankOrMalformedWithoutAtDomain(final String email) {
         assertThat(validator.isValid(email, context)).isTrue();
+        verifyNoInteractions(blocklistService);
     }
 
-    @DisplayName("Should load external custom blocklist ignoring comments and blank lines")
-    @Test
-    void shouldLoadCustomBlocklistPath(@TempDir final Path tempDir) throws IOException {
-        Path customList = tempDir.resolve("custom-disposable-domains.txt");
-        Files.writeString(
-            customList,
-            "# Custom disposable domains\n\n  CustomTemp.ORG  \n",
-            StandardCharsets.UTF_8
-        );
-
-        var customValidator = new DisposableEmailValidator(
-            new DisposableEmailProperties(customList.toUri().toString()),
-            new DefaultResourceLoader()
-        );
-
-        assertThat(customValidator.isValid("user@customtemp.org", context)).isFalse();
-        assertThat(customValidator.isValid("user@mailinator.com", context)).isTrue();
-    }
-
-    @DisplayName("Should fail fast with IllegalStateException when blocklist resource is missing")
-    @Test
-    void shouldFailFastWhenBlocklistResourceIsMissing() {
-        var properties = new DisposableEmailProperties("classpath:non-existent-domains.txt");
-        var resourceLoader = new DefaultResourceLoader();
-
-        assertThatThrownBy(() -> new DisposableEmailValidator(properties, resourceLoader))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("non-existent-domains.txt");
-    }
-
-    @DisplayName("Should bind default blocklist path when disposable-email property is omitted")
-    @Test
-    void shouldBindDefaultBlocklistPathWhenOmitted() {
-        final var contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(PropertiesBindingConfig.class);
-
-        contextRunner.run(context -> {
-            assertThat(context).hasSingleBean(DisposableEmailProperties.class);
-            assertThat(context.getBean(DisposableEmailProperties.class).blocklistPath())
-                .isEqualTo("classpath:disposable-email-domains.txt");
-        });
-    }
-
-    @Configuration
-    @EnableConfigurationProperties(DisposableEmailProperties.class)
-    static class PropertiesBindingConfig {
+    private void stubBlockedDomains() {
+        when(blocklistService.isBlocked(anyString()))
+            .thenAnswer(invocation ->
+                BLOCKED_DOMAINS.contains(invocation.getArgument(0, String.class))
+            );
     }
 }

@@ -5,7 +5,11 @@ spring:
 buddy:
   security:
     disposable-email:
-      blocklist-path: classpath:disposable-email-domains.txt
+      blocklist-url: https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/refs/heads/main/disposable_email_blocklist.conf
+      sync-enabled: true
+      connect-timeout-ms: 3000
+      read-timeout-ms: 5000
+      refresh-interval-ms: 86400000
 
 resilience4j:
   retry:
