@@ -58,6 +58,11 @@ manager:
 buddy:
   scheduling:
     enabled: false
+  feign:
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+    follow-redirects: false
+    logger-level: BASIC
   rate:
     limit:
       max-attempts: 5

@@ -15,6 +15,7 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.http.MediaType.TEXT_PLAIN_VALUE;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.buddy.api.builders.profile.ProfileBuilder;
 import com.buddy.api.commons.configurations.properties.RateLimitProperties;
+import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
 import com.buddy.api.domains.account.entities.AccountEntity;
 import com.buddy.api.domains.profile.entities.ProfileEntity;
 import com.buddy.api.integrations.IntegrationTestAbstract;
@@ -32,7 +34,9 @@ import com.buddy.api.web.accounts.requests.ChangePasswordRequest;
 import com.buddy.api.web.authentication.requests.AuthRequest;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +57,9 @@ class AuthControllerTest extends IntegrationTestAbstract {
 
     @Autowired
     private RateLimitProperties rateLimitProperties;
+
+    @Autowired
+    private TokenBlocklistService tokenBlocklistService;
 
     @Test
     @DisplayName("Should authenticate user successfully and filter out ADMIN profiles")
@@ -111,6 +118,115 @@ class AuthControllerTest extends IntegrationTestAbstract {
         ResultActions result = performRefreshRequest(refresh);
 
         assertRefreshSuccess(result, refresh);
+    }
+
+    @Test
+    @DisplayName("Should authenticate uppercase login email and accept cookies on GET /v1/auth/me")
+    void should_authenticate_uppercase_email_and_access_current_account() throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = saveVerifiedAccount(plain);
+        final var canonicalEmail = account.getEmail().value();
+        final var uppercaseEmail = canonicalEmail.toUpperCase(Locale.ENGLISH);
+
+        final var req = AuthRequest.builder()
+            .email(uppercaseEmail)
+            .password(plain)
+            .build();
+
+        final var loginResponse = performAuthRequest(req)
+            .andExpect(status().isOk())
+            .andExpect(cookie().exists(ACCESS_TOKEN_NAME))
+            .andExpect(cookie().exists(REFRESH_TOKEN_NAME))
+            .andReturn()
+            .getResponse();
+
+        final var accessCookie = Objects.requireNonNull(loginResponse.getCookie(ACCESS_TOKEN_NAME));
+        final var refreshCookie = Objects.requireNonNull(
+            loginResponse.getCookie(REFRESH_TOKEN_NAME)
+        );
+
+        assertThat(jwtUtil.getEmailFromToken(accessCookie.getValue())).isEqualTo(canonicalEmail);
+        assertThat(jwtUtil.getEmailFromToken(refreshCookie.getValue())).isEqualTo(canonicalEmail);
+
+        mockMvc.perform(get("/v1/auth/me")
+                .header(ORIGIN, WEB_ORIGIN)
+                .cookie(accessCookie))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId", equalTo(account.getAccountId().toString())))
+            .andExpect(jsonPath("$.email", equalTo(canonicalEmail)));
+    }
+
+    @Test
+    @DisplayName("Should refresh legacy uppercase subject token and emit normalized cookies")
+    void should_refresh_legacy_uppercase_subject_token_and_access_current_account()
+        throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = saveVerifiedAccount(plain);
+        final var canonicalEmail = account.getEmail().value();
+        final var uppercaseEmail = canonicalEmail.toUpperCase(Locale.ENGLISH);
+        final var legacyRefreshToken = jwtUtil.generateRefreshToken(
+            uppercaseEmail,
+            UUID.randomUUID().toString()
+        );
+
+        final var refreshResult = performRefreshRequest(legacyRefreshToken);
+        assertRefreshSuccess(refreshResult, legacyRefreshToken);
+
+        final var refreshResponse = refreshResult.andReturn().getResponse();
+        final var newAccessCookie = Objects.requireNonNull(
+            refreshResponse.getCookie(ACCESS_TOKEN_NAME)
+        );
+        final var newRefreshCookie = Objects.requireNonNull(
+            refreshResponse.getCookie(REFRESH_TOKEN_NAME)
+        );
+
+        assertThat(jwtUtil.getEmailFromToken(newAccessCookie.getValue()))
+            .isEqualTo(canonicalEmail);
+        assertThat(jwtUtil.getEmailFromToken(newRefreshCookie.getValue()))
+            .isEqualTo(canonicalEmail);
+
+        mockMvc.perform(get("/v1/auth/me")
+                .header(ORIGIN, WEB_ORIGIN)
+                .cookie(newAccessCookie))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId", equalTo(account.getAccountId().toString())))
+            .andExpect(jsonPath("$.email", equalTo(canonicalEmail)));
+    }
+
+    @Test
+    @DisplayName("Should reject refresh token with blank subject without setting cookies")
+    void should_reject_refresh_token_with_blank_subject_without_setting_cookies() throws Exception {
+        final var blankSubjectRefreshToken = jwtUtil.generateRefreshToken(
+            "   ",
+            UUID.randomUUID().toString()
+        );
+
+        final var result = performRefreshRequest(blankSubjectRefreshToken)
+            .andExpect(header().doesNotExist(SET_COOKIE));
+
+        expectErrorStatusFrom(result, UNAUTHORIZED)
+            .forField("refresh-token", "Invalid refresh token or token expired");
+    }
+
+    @Test
+    @DisplayName("Should reject legacy uppercase refresh token after global user revocation")
+    void should_reject_revoked_legacy_uppercase_refresh_token() throws Exception {
+        final var plain = RandomStringUtils.secure().nextAlphanumeric(10);
+        final var account = saveVerifiedAccount(plain);
+        final var canonicalEmail = account.getEmail().value();
+        final var legacyRefreshToken = jwtUtil.generateRefreshToken(
+            canonicalEmail.toUpperCase(Locale.ENGLISH),
+            UUID.randomUUID().toString()
+        );
+
+        Thread.sleep(10L);
+        tokenBlocklistService.revokeAllUserTokens(canonicalEmail);
+
+        final var result = performRefreshRequest(legacyRefreshToken)
+            .andExpect(header().doesNotExist(SET_COOKIE));
+
+        expectErrorStatusFrom(result, UNAUTHORIZED)
+            .forField("refresh-token", "Invalid refresh token or token expired");
     }
 
     @Test

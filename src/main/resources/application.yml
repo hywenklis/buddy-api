@@ -3,6 +3,11 @@ spring:
     active: local
 
 buddy:
+  feign:
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+    follow-redirects: false
+    logger-level: BASIC
   security:
     disposable-email:
       blocklist-url: https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/refs/heads/main/disposable_email_blocklist.conf
