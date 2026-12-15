@@ -23,6 +23,8 @@ import org.springframework.context.annotation.Configuration;
 @DisplayName("Tests for FeignConfig")
 class FeignConfigTest {
 
+    private static final String MANAGER_CLIENT_NAME = "managerClient";
+
     private final FeignConfig feignConfig = new FeignConfig();
 
     @Test
@@ -40,7 +42,8 @@ class FeignConfigTest {
     @Test
     @DisplayName("Should return Logger.Level from FeignProperties")
     void feignLoggerLevel_shouldReturnConfiguredLoggerLevel() {
-        final var properties = new FeignProperties(null, null, null, Logger.Level.HEADERS);
+        final var properties = new FeignProperties(5000L, 10000L, Boolean.FALSE,
+            Logger.Level.HEADERS);
 
         final Logger.Level level = feignConfig.feignLoggerLevel(properties);
 
@@ -81,11 +84,11 @@ class FeignConfigTest {
 
             final FeignClientFactory factory = context.getBean(FeignClientFactory.class);
             final Request.Options options =
-                factory.getInstance("managerClient", Request.Options.class);
+                factory.getInstance(MANAGER_CLIENT_NAME, Request.Options.class);
             final Logger.Level loggerLevel =
-                factory.getInstance("managerClient", Logger.Level.class);
+                factory.getInstance(MANAGER_CLIENT_NAME, Logger.Level.class);
             final ErrorDecoder errorDecoder =
-                factory.getInstance("managerClient", ErrorDecoder.class);
+                factory.getInstance(MANAGER_CLIENT_NAME, ErrorDecoder.class);
 
             assertThat(options.connectTimeoutMillis()).isEqualTo(3500);
             assertThat(options.readTimeoutMillis()).isEqualTo(9000);

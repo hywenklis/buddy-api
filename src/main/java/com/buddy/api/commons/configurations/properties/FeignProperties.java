@@ -1,35 +1,18 @@
 package com.buddy.api.commons.configurations.properties;
 
 import feign.Logger;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
 
+@Validated
 @ConfigurationProperties(prefix = "buddy.feign")
 public record FeignProperties(
-    Long connectTimeoutMs,
-    Long readTimeoutMs,
-    Boolean followRedirects,
-    Logger.Level loggerLevel
+    @DefaultValue("5000") @NotNull @Positive Long connectTimeoutMs,
+    @DefaultValue("10000") @NotNull @Positive Long readTimeoutMs,
+    @DefaultValue("false") @NotNull Boolean followRedirects,
+    @DefaultValue("BASIC") @NotNull Logger.Level loggerLevel
 ) {
-    private static final long DEFAULT_CONNECT_TIMEOUT_MS = 5000L;
-    private static final long DEFAULT_READ_TIMEOUT_MS = 10000L;
-    private static final long ZERO_TIMEOUT_MS = 0L;
-
-    public FeignProperties {
-        if (connectTimeoutMs == null) {
-            connectTimeoutMs = DEFAULT_CONNECT_TIMEOUT_MS;
-        } else if (connectTimeoutMs <= ZERO_TIMEOUT_MS) {
-            throw new IllegalArgumentException("connectTimeoutMs must be greater than 0");
-        }
-        if (readTimeoutMs == null) {
-            readTimeoutMs = DEFAULT_READ_TIMEOUT_MS;
-        } else if (readTimeoutMs <= ZERO_TIMEOUT_MS) {
-            throw new IllegalArgumentException("readTimeoutMs must be greater than 0");
-        }
-        if (followRedirects == null) {
-            followRedirects = Boolean.FALSE;
-        }
-        if (loggerLevel == null) {
-            loggerLevel = Logger.Level.BASIC;
-        }
-    }
 }
