@@ -21,6 +21,8 @@ import java.util.Optional;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.ResultActions;
 
 @DisplayName("POST /v1/accounts/register")
@@ -56,6 +58,25 @@ class CreateAccountControllerTest extends IntegrationTestAbstract {
             .build();
 
         expectEmailErrorReported(request, "Account email must be a valid email address");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "user@mailinator.com",
+        "USER@MAILINATOR.COM",
+        "user@sub.mailinator.com"
+    })
+    @DisplayName("Should not register account if email uses a disposable domain")
+    void should_not_register_account_with_disposable_email_domain(
+        final String disposableEmail
+    ) throws Exception {
+        var request = validAccountRequest()
+            .email(disposableEmail)
+            .build();
+
+        expectEmailErrorReported(request, "Account email cannot use a disposable domain");
+        assertThat(accountRepository.findByEmail(new EmailAddress(request.email())))
+            .isEmpty();
     }
 
     @Test

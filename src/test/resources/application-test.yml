@@ -80,6 +80,8 @@ buddy:
     tag-length: 128
     iv-length: 12
     trusted-proxy-addresses: []
+    disposable-email:
+      blocklist-path: classpath:disposable-email-domains.txt
     cors:
       allowed-origins:
         - "http://localhost:3000"

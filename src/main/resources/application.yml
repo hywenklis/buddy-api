@@ -2,6 +2,11 @@ spring:
   profiles:
     active: local
 
+buddy:
+  security:
+    disposable-email:
+      blocklist-path: classpath:disposable-email-domains.txt
+
 resilience4j:
   retry:
     instances:
