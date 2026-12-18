@@ -2,10 +2,11 @@ package com.buddy.api.units.clients.configs.resilience;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
+import com.buddy.api.commons.exceptions.RetryableExternalIntegrationException;
 import com.buddy.api.integrations.clients.configs.resilience.ExternalFailureClassifier;
 import com.buddy.api.integrations.clients.configs.resilience.ExternalIntegrationFallback;
 import com.buddy.api.integrations.clients.configs.resilience.OperationSafety;
-import com.buddy.api.commons.exceptions.RetryableExternalIntegrationException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.DisplayName;

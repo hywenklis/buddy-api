@@ -19,15 +19,15 @@ enum TransportFailure {
     RETRYABLE(HttpStatus.SERVICE_UNAVAILABLE, FailureOutcome.TRANSIENT, Set.of()),
     UNKNOWN(HttpStatus.INTERNAL_SERVER_ERROR, FailureOutcome.UNEXPECTED, Set.of());
 
-    private final HttpStatus status;
-    private final FailureOutcome outcome;
+    private final HttpStatus statusValue;
+    private final FailureOutcome outcomeValue;
     private final Set<Class<? extends Throwable>> causeTypes;
 
     TransportFailure(final HttpStatus status,
                      final FailureOutcome outcome,
                      final Set<Class<? extends Throwable>> causeTypes) {
-        this.status = status;
-        this.outcome = outcome;
+        this.statusValue = status;
+        this.outcomeValue = outcome;
         this.causeTypes = causeTypes;
     }
 
@@ -39,11 +39,11 @@ enum TransportFailure {
     }
 
     HttpStatus status() {
-        return status;
+        return statusValue;
     }
 
     FailureOutcome outcome() {
-        return outcome;
+        return outcomeValue;
     }
 
     private boolean matches(final Throwable throwable) {

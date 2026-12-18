@@ -202,7 +202,7 @@ class EmailSenderImplTest extends UnitTestAbstract {
         @Test
         @DisplayName("Should throw exception when password changed notification fails")
         void should_throw_exception_when_password_changed_notification_fails() {
-            final var exception = new ManagerApiException(
+            final var exception = new com.buddy.api.commons.exceptions.ManagerApiException(
                 EMAIL_SERVICE_FAILURE, "email",
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 new RuntimeException()

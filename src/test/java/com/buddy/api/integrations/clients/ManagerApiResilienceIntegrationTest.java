@@ -153,7 +153,7 @@ class ManagerApiResilienceIntegrationTest {
             .willReturn(aResponse().withStatus(400)));
 
         assertThatThrownBy(this::sendEmail)
-            .isExactlyInstanceOf(ManagerApiException.class)
+            .isExactlyInstanceOf(ExternalIntegrationException.class)
             .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus())
                 .isEqualTo(HttpStatus.BAD_REQUEST));
 
@@ -174,9 +174,9 @@ class ManagerApiResilienceIntegrationTest {
             .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
         assertThatThrownBy(this::sendEmail)
-            .isExactlyInstanceOf(ManagerApiException.class)
+            .isExactlyInstanceOf(ExternalIntegrationException.class)
             .satisfies(ex -> {
-                final ManagerApiException exception = (ManagerApiException) ex;
+                final ExternalIntegrationException exception = (ExternalIntegrationException) ex;
                 assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
                 assertThat(exception.getFieldName()).isEqualTo("integration.circuit-open");
             });
@@ -186,7 +186,7 @@ class ManagerApiResilienceIntegrationTest {
         assertThat(circuitBreaker().getMetrics().getNumberOfFailedCalls()).isEqualTo(4);
 
         assertThatThrownBy(this::sendEmail)
-            .isExactlyInstanceOf(ManagerApiException.class)
+            .isExactlyInstanceOf(ExternalIntegrationException.class)
             .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getFieldName())
                 .isEqualTo("integration.circuit-open"));
 

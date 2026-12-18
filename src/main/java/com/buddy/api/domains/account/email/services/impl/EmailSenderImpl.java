@@ -1,9 +1,9 @@
 package com.buddy.api.domains.account.email.services.impl;
 
 import com.buddy.api.commons.configurations.properties.EmailProperties;
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
 import com.buddy.api.domains.account.email.services.EmailSender;
 import com.buddy.api.domains.account.email.services.EmailTemplateLoaderService;
-import com.buddy.api.commons.exceptions.ExternalIntegrationException;
 import com.buddy.api.domains.valueobjects.EmailAddress;
 import com.buddy.api.integrations.clients.manager.ManagerService;
 import java.util.List;
