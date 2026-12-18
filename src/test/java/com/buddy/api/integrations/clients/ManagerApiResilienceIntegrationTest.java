@@ -8,32 +8,70 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.buddy.api.commons.configurations.properties.FeignProperties;
+import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
 import com.buddy.api.commons.exceptions.ManagerApiException;
 import com.buddy.api.commons.exceptions.TransientManagerApiException;
-import com.buddy.api.integrations.IntegrationTestAbstract;
+import com.buddy.api.integrations.clients.configs.FeignConfig;
+import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
 import com.buddy.api.integrations.clients.manager.ManagerService;
+import com.github.tomakehurst.wiremock.WireMockServer;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.springboot.circuitbreaker.autoconfigure.CircuitBreakerAutoConfiguration;
+import io.github.resilience4j.springboot.retry.autoconfigure.RetryAutoConfiguration;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.springframework.cloud.openfeign.FeignAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
+import org.wiremock.spring.ConfigureWireMock;
+import org.wiremock.spring.EnableWireMock;
+import org.wiremock.spring.InjectWireMock;
 
+@SpringBootTest(
+    classes = ManagerApiResilienceIntegrationTest.TestConfig.class,
+    webEnvironment = SpringBootTest.WebEnvironment.NONE
+)
+@EnableWireMock({@ConfigureWireMock(port = 0, filesUnderClasspath = "")})
 @TestPropertySource(properties = {
+    "manager.api.base-url=http://127.0.0.1:${wiremock.server.port}/manager",
     "buddy.feign.connect-timeout-ms=1000",
-    "buddy.feign.read-timeout-ms=300"
+    "buddy.feign.read-timeout-ms=300",
+    "buddy.feign.follow-redirects=false",
+    "buddy.feign.logger-level=BASIC"
 })
+@Isolated
 @DisplayName("Manager API resilience integration tests")
-class ManagerApiResilienceIntegrationTest extends IntegrationTestAbstract {
+class ManagerApiResilienceIntegrationTest {
 
     private static final String LOGIN_PATH = "/manager/v1/auth/login";
     private static final String GATEWAY_PATH = "/manager/v1/gateway";
     private static final String RESILIENCE_INSTANCE = "managerApi";
+
+    @InjectWireMock
+    private WireMockServer wireMockServer;
 
     @Autowired
     private ManagerService managerService;
@@ -43,6 +81,7 @@ class ManagerApiResilienceIntegrationTest extends IntegrationTestAbstract {
 
     @BeforeEach
     void resetCircuitBreaker() {
+        wireMockServer.resetAll();
         circuitBreaker().reset();
     }
 
@@ -194,5 +233,34 @@ class ManagerApiResilienceIntegrationTest extends IntegrationTestAbstract {
 
     private CircuitBreaker circuitBreaker() {
         return circuitBreakerRegistry.circuitBreaker(RESILIENCE_INSTANCE);
+    }
+
+    @Configuration
+    @EnableConfigurationProperties({FeignProperties.class, ManagerApiProperties.class})
+    @ImportAutoConfiguration({
+        AopAutoConfiguration.class,
+        JacksonAutoConfiguration.class,
+        HttpMessageConvertersAutoConfiguration.class,
+        ValidationAutoConfiguration.class,
+        FeignAutoConfiguration.class,
+        CircuitBreakerAutoConfiguration.class,
+        RetryAutoConfiguration.class
+    })
+    @EnableFeignClients(
+        basePackages = "com.buddy.api.integrations.clients",
+        defaultConfiguration = FeignConfig.class
+    )
+    @Import({ManagerService.class, ApiClientExecutor.class})
+    static class TestConfig {
+
+        @Bean
+        @SuppressWarnings("unchecked")
+        RedisTemplate<String, String> redisTemplate() {
+            final RedisTemplate<String, String> redisTemplate = mock(RedisTemplate.class);
+            final ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
+            when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+            when(valueOperations.get(org.mockito.ArgumentMatchers.anyString())).thenReturn(null);
+            return redisTemplate;
+        }
     }
 }

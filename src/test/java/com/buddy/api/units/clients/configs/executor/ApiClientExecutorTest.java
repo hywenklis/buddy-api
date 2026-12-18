@@ -8,6 +8,7 @@ import com.buddy.api.integrations.clients.configs.exceptions.ClientBadRequestExc
 import com.buddy.api.integrations.clients.configs.exceptions.ClientUnauthorizedException;
 import com.buddy.api.integrations.clients.configs.exceptions.GenericClientException;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
+import com.buddy.api.integrations.clients.configs.executor.ManagerApiOperation;
 import feign.FeignException;
 import feign.Request;
 import feign.RetryableException;
