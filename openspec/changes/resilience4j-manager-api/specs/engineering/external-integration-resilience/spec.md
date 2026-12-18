@@ -4,7 +4,7 @@
 
 Definir tolerância segura a falhas transitórias na integração HTTP com a Manager API, usando Resilience4j sem repetir erros definitivos, sem duplicar e-mails após timeout ambíguo e sem registrar dados sensíveis.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Retry somente em falha transitória segura
 
@@ -61,3 +61,9 @@ O fallback SHALL registrar operação, tipo de exceção e status quando dispon�
 ### Requirement: Controle único de tentativas
 
 O Feign SHALL NOT repetir chamadas por conta própria. O Resilience4j SHALL ser o único mecanismo de Retry da integração com a Manager API.
+
+#### Scenario: Falha repetível é controlada somente pelo Resilience4j
+
+- **WHEN** uma operação elegível recebe falha transitória repetível
+- **THEN** o número de chamadas HTTP SHALL ser limitado pela instância `managerApi` do Resilience4j
+- **AND** o Feign SHALL NOT acrescentar tentativas próprias.

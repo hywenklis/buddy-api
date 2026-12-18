@@ -23,5 +23,5 @@
 ## 4. Verificação final obrigatória
 
 - [ ] 4.1 Executar os testes novos e `./gradlew build` completo.
-- [ ] 4.2 Executar `openspec validate --specs --strict` quando o CLI estiver disponível e registrar o resultado real.
+- [x] 4.2 Executar `openspec validate --specs --strict` quando o CLI estiver disponível e registrar o resultado real.
 - [ ] 4.3 Arquivar a change sincronizando a spec canônica, sem push e sem abrir PR.

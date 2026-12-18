@@ -14,6 +14,8 @@ import feign.Request;
 import feign.RetryableException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -174,8 +176,14 @@ class ApiClientExecutorTest {
             final Throwable cause = "CONNECT".equals(failureKind)
                 ? new ConnectException("refused")
                 : new SocketTimeoutException("read timed out");
+            final Request request = Request.create(
+                Request.HttpMethod.POST,
+                "https://manager.example.test/v1/gateway",
+                Map.of(),
+                new byte[0],
+                StandardCharsets.UTF_8);
             final RetryableException transportFailure = new RetryableException(
-                -1, "Transport failure", Request.HttpMethod.POST, cause, (Long) null, null);
+                -1, "Transport failure", Request.HttpMethod.POST, cause, (Long) null, request);
             Supplier<Void> failingAction = () -> {
                 throw transportFailure;
             };
