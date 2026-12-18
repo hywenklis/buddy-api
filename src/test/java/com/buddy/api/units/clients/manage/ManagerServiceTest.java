@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
+import com.buddy.api.integrations.clients.configs.executor.ManagerApiOperation;
 import com.buddy.api.integrations.clients.manager.ManagerClient;
 import com.buddy.api.integrations.clients.manager.ManagerService;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
@@ -103,9 +104,10 @@ class ManagerServiceTest extends UnitTestAbstract {
                 eq(expectedIpAddress)))
                 .thenReturn(authResponse);
 
-            when(apiClientExecutor.execute(eq(INTEGRATION_NAME), any(Supplier.class)))
+            when(apiClientExecutor.execute(
+            eq(INTEGRATION_NAME), eq(ManagerApiOperation.LOGIN), any(Supplier.class)))
                 .thenAnswer(invocation -> {
-                    Supplier<ManagerAuthResponse> supplier = invocation.getArgument(1);
+                    Supplier<ManagerAuthResponse> supplier = invocation.getArgument(2);
                     return supplier.get();
                 });
 
@@ -171,7 +173,8 @@ class ManagerServiceTest extends UnitTestAbstract {
         void givenApiExecutorThrowsException_whenGetValidToken_thenPropagatesException() {
             final var expectedException = new RuntimeException("API is down");
             givenCacheIsEmpty();
-            when(apiClientExecutor.execute(eq(INTEGRATION_NAME), any(Supplier.class)))
+            when(apiClientExecutor.execute(
+            eq(INTEGRATION_NAME), eq(ManagerApiOperation.LOGIN), any(Supplier.class)))
                 .thenThrow(expectedException);
 
             assertThatThrownBy(() -> managerService.getValidToken())
@@ -228,9 +231,10 @@ class ManagerServiceTest extends UnitTestAbstract {
             managerApiProperties.ipAddress())
         ).thenReturn(responseToReturn);
 
-        when(apiClientExecutor.execute(eq(INTEGRATION_NAME), any(Supplier.class)))
+        when(apiClientExecutor.execute(
+            eq(INTEGRATION_NAME), eq(ManagerApiOperation.LOGIN), any(Supplier.class)))
             .thenAnswer(invocation ->
-                invocation.<Supplier<ManagerAuthResponse>>getArgument(1).get()
+                invocation.<Supplier<ManagerAuthResponse>>getArgument(2).get()
             );
     }
 
@@ -250,7 +254,8 @@ class ManagerServiceTest extends UnitTestAbstract {
     }
 
     private void thenAssertNoApiCallWasMade() {
-        verify(apiClientExecutor, never()).execute(anyString(), any(Supplier.class));
+        verify(apiClientExecutor, never()).execute(
+            anyString(), any(ManagerApiOperation.class), any(Supplier.class));
     }
 
     private void thenAssertNothingWasCached() {
