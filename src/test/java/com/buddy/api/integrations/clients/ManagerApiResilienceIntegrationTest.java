@@ -261,8 +261,17 @@ class ManagerApiResilienceIntegrationTest {
         RedisTemplate<String, String> redisTemplate() {
             final RedisTemplate<String, String> redisTemplate = mock(RedisTemplate.class);
             final ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
+            final var cachedToken = new java.util.concurrent.atomic.AtomicReference<String>();
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-            when(valueOperations.get(org.mockito.ArgumentMatchers.anyString())).thenReturn(null);
+            when(valueOperations.get(org.mockito.ArgumentMatchers.anyString()))
+                .thenAnswer(invocation -> cachedToken.get());
+            org.mockito.Mockito.doAnswer(invocation -> {
+                cachedToken.set(invocation.getArgument(1));
+                return null;
+            }).when(valueOperations).set(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(java.time.Duration.class));
             return redisTemplate;
         }
     }

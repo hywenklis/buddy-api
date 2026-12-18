@@ -109,7 +109,7 @@ class ManagerServiceTest extends UnitTestAbstract {
                 .thenReturn(authResponse);
 
             when(apiClientExecutor.execute(
-            eq(INTEGRATION_NAME), eq(OperationSafety.IDEMPOTENT), any(Supplier.class)))
+                eq(INTEGRATION_NAME), eq(OperationSafety.IDEMPOTENT), any(Supplier.class)))
                 .thenAnswer(invocation -> {
                     Supplier<ManagerAuthResponse> supplier = invocation.getArgument(2);
                     return supplier.get();
@@ -178,7 +178,7 @@ class ManagerServiceTest extends UnitTestAbstract {
             final var expectedException = new RuntimeException("API is down");
             givenCacheIsEmpty();
             when(apiClientExecutor.execute(
-            eq(INTEGRATION_NAME), eq(OperationSafety.IDEMPOTENT), any(Supplier.class)))
+                eq(INTEGRATION_NAME), eq(OperationSafety.IDEMPOTENT), any(Supplier.class)))
                 .thenThrow(expectedException);
 
             assertThatThrownBy(() -> managerService.getValidToken())

@@ -129,16 +129,20 @@ class ApiClientExecutorTest {
 
         @ParameterizedTest
         @CsvSource({
-            "IDEMPOTENT, 502, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
-            "IDEMPOTENT, 503, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
-            "IDEMPOTENT, 504, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "IDEMPOTENT, 502, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "IDEMPOTENT, 503, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "IDEMPOTENT, 504, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
             "NON_IDEMPOTENT, 502, "
                 + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
             "NON_IDEMPOTENT, 503, "
                 + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
             "NON_IDEMPOTENT, 504, "
                 + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
-            "IDEMPOTENT, 500, com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
+            "IDEMPOTENT, 500, "
+                + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
             "NON_IDEMPOTENT, 400, com.buddy.api.commons.exceptions.ExternalIntegrationException"
         })
         @DisplayName("should classify HTTP failures by operation and status")
@@ -154,16 +158,19 @@ class ApiClientExecutorTest {
             assertThatThrownBy(
                 () -> apiClientExecutor.execute(integrationName, operation, failingAction))
                 .isExactlyInstanceOf(expectedType)
-                .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus().value())
+                .satisfies(ex -> assertThat(
+                        ((ExternalIntegrationException) ex).getHttpStatus().value())
                     .isEqualTo(status));
         }
 
         @ParameterizedTest
         @CsvSource({
-            "IDEMPOTENT, CONNECT, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 503",
+            "IDEMPOTENT, CONNECT, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 503",
             "NON_IDEMPOTENT, CONNECT, "
                 + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 503",
-            "IDEMPOTENT, TIMEOUT, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 504",
+            "IDEMPOTENT, TIMEOUT, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 504",
             "NON_IDEMPOTENT, TIMEOUT, "
                 + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException, 504"
         })
@@ -192,7 +199,8 @@ class ApiClientExecutorTest {
             assertThatThrownBy(
                 () -> apiClientExecutor.execute(integrationName, operation, failingAction))
                 .isExactlyInstanceOf(expectedType)
-                .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus().value())
+                .satisfies(ex -> assertThat(
+                        ((ExternalIntegrationException) ex).getHttpStatus().value())
                     .isEqualTo(expectedStatus));
         }
 
