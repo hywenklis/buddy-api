@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Definir tolerância segura a falhas transitórias na integração HTTP com a Manager API, usando Resilience4j sem repetir erros definitivos, sem duplicar e-mails após timeout ambíguo e sem registrar dados sensíveis.
+Definir tolerância segura a falhas transitórias em integrações HTTP externas, começando pela Manager API, usando Resilience4j sem repetir erros definitivos, sem duplicar e-mails após timeout ambíguo e sem registrar dados sensíveis.
 
 ## ADDED Requirements
 
 ### Requirement: Retry somente em falha transitória segura
 
-O sistema SHALL repetir chamadas à Manager API no máximo 3 vezes, com backoff exponencial, somente quando a falha for transitória e a repetição for segura para a operação.
+O sistema SHALL repetir chamadas a uma integração externa no máximo 3 vezes, com backoff exponencial, somente quando a falha for transitória e a repetição for segura para a operação.
 
 #### Scenario: Login recebe falhas transitórias e depois sucesso
 
@@ -20,7 +20,7 @@ O sistema SHALL repetir chamadas à Manager API no máximo 3 vezes, com backoff 
 
 - **WHEN** a Manager API responde `400`, `401`, `403` ou `404`
 - **THEN** o sistema SHALL realizar somente 1 chamada HTTP
-- **AND** SHALL propagar `ManagerApiException` com o status original.
+- **AND** SHALL propagar `ExternalIntegrationException` com o status original.
 
 #### Scenario: Timeout ambíguo de e-mail não duplica envio
 
@@ -57,6 +57,16 @@ O fallback SHALL registrar operação, tipo de exceção e status quando dispon�
 - **WHEN** o gateway de e-mail falha após as tentativas permitidas
 - **THEN** o fluxo SHALL registrar a falha
 - **AND** SHALL NOT registrar que o e-mail foi enviado com sucesso.
+
+### Requirement: Política reutilizável por novas integrações
+
+O sistema SHALL oferecer classificação de falhas, exceções, fallback e configuração Resilience4j compartilhada para integrações externas. Uma nova integração SHALL reutilizar a política pela segurança da operação e por uma instância própria herdando `externalIntegration`, sem duplicar a lógica de classificação.
+
+#### Scenario: Nova integração reutiliza a política comum
+
+- **WHEN** uma nova integração externa declara uma operação idempotente e uma instância com `base-config: externalIntegration`
+- **THEN** falhas transitórias seguras SHALL ser classificadas como repetíveis
+- **AND** o fallback SHALL propagar falha sem simular sucesso.
 
 ### Requirement: Controle único de tentativas
 

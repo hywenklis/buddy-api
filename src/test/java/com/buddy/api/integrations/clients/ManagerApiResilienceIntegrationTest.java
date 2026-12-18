@@ -13,10 +13,12 @@ import static org.mockito.Mockito.when;
 
 import com.buddy.api.commons.configurations.properties.FeignProperties;
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
-import com.buddy.api.commons.exceptions.ManagerApiException;
-import com.buddy.api.commons.exceptions.TransientManagerApiException;
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
+import com.buddy.api.commons.exceptions.TransientExternalIntegrationException;
 import com.buddy.api.integrations.clients.configs.FeignConfig;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
+import com.buddy.api.integrations.clients.configs.resilience.ExternalFailureClassifier;
+import com.buddy.api.integrations.clients.configs.resilience.ExternalIntegrationFallback;
 import com.buddy.api.integrations.clients.manager.ManagerService;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -152,7 +154,7 @@ class ManagerApiResilienceIntegrationTest {
 
         assertThatThrownBy(this::sendEmail)
             .isExactlyInstanceOf(ManagerApiException.class)
-            .satisfies(ex -> assertThat(((ManagerApiException) ex).getHttpStatus())
+            .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus())
                 .isEqualTo(HttpStatus.BAD_REQUEST));
 
         wireMockServer.verify(exactly(1), postRequestedFor(urlEqualTo(GATEWAY_PATH)));
@@ -168,8 +170,8 @@ class ManagerApiResilienceIntegrationTest {
             .willReturn(aResponse().withStatus(503)));
 
         assertThatThrownBy(this::sendEmail)
-            .isInstanceOf(ManagerApiException.class)
-            .satisfies(ex -> assertThat(((ManagerApiException) ex).getHttpStatus())
+            .isInstanceOf(ExternalIntegrationException.class)
+            .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus())
                 .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
         assertThatThrownBy(this::sendEmail)
             .isExactlyInstanceOf(ManagerApiException.class)
@@ -185,7 +187,7 @@ class ManagerApiResilienceIntegrationTest {
 
         assertThatThrownBy(this::sendEmail)
             .isExactlyInstanceOf(ManagerApiException.class)
-            .satisfies(ex -> assertThat(((ManagerApiException) ex).getFieldName())
+            .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getFieldName())
                 .isEqualTo("integration.circuit-open"));
 
         wireMockServer.verify(exactly(4), postRequestedFor(urlEqualTo(GATEWAY_PATH)));
@@ -201,8 +203,8 @@ class ManagerApiResilienceIntegrationTest {
                 .withFixedDelay(2000)));
 
         assertThatThrownBy(this::sendEmail)
-            .isExactlyInstanceOf(TransientManagerApiException.class)
-            .satisfies(ex -> assertThat(((ManagerApiException) ex).getHttpStatus())
+            .isExactlyInstanceOf(TransientExternalIntegrationException.class)
+            .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus())
                 .isEqualTo(HttpStatus.GATEWAY_TIMEOUT));
 
         wireMockServer.verify(exactly(1), postRequestedFor(urlEqualTo(GATEWAY_PATH)));
@@ -250,7 +252,8 @@ class ManagerApiResilienceIntegrationTest {
         basePackages = "com.buddy.api.integrations.clients",
         defaultConfiguration = FeignConfig.class
     )
-    @Import({ManagerService.class, ApiClientExecutor.class})
+    @Import({ManagerService.class, ApiClientExecutor.class, ExternalFailureClassifier.class,
+        ExternalIntegrationFallback.class})
     static class TestConfig {
 
         @Bean

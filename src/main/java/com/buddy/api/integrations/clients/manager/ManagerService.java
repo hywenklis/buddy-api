@@ -2,14 +2,13 @@ package com.buddy.api.integrations.clients.manager;
 
 import com.buddy.api.commons.configurations.cache.CacheKeys;
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
-import com.buddy.api.commons.exceptions.ManagerApiException;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
-import com.buddy.api.integrations.clients.configs.executor.ManagerApiOperation;
+import com.buddy.api.integrations.clients.configs.resilience.ExternalIntegrationFallback;
+import com.buddy.api.integrations.clients.configs.resilience.OperationSafety;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
 import com.buddy.api.integrations.clients.manager.request.ManagerEmailContent;
 import com.buddy.api.integrations.clients.manager.request.ManagerGatewayRequest;
 import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
-import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import java.time.Duration;
@@ -18,7 +17,6 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -33,6 +31,7 @@ public class ManagerService {
     private final ManagerClient managerClient;
     private final ManagerApiProperties managerApiProperties;
     private final ApiClientExecutor apiClientExecutor;
+    private final ExternalIntegrationFallback integrationFallback;
     private final RedisTemplate<String, String> redisTemplate;
     private final Object tokenLock = new Object();
 
@@ -77,7 +76,7 @@ public class ManagerService {
 
         apiClientExecutor.execute(
             INTEGRATION_NAME,
-            ManagerApiOperation.EMAIL_NOTIFICATION,
+            OperationSafety.NON_IDEMPOTENT,
             () -> managerClient.sendNotification(
                 "Bearer " + token,
                 gatewayRequest
@@ -92,39 +91,7 @@ public class ManagerService {
                                                final String subject,
                                                final String body,
                                                final Throwable throwable) {
-        throw fallbackFailure(ManagerApiOperation.EMAIL_NOTIFICATION, throwable);
-    }
-
-    private RuntimeException fallbackFailure(final ManagerApiOperation operation,
-                                             final Throwable throwable) {
-        if (throwable instanceof CallNotPermittedException) {
-            log.warn("Manager API circuit breaker is open operation={} status={}",
-                operation, HttpStatus.SERVICE_UNAVAILABLE.value());
-            return new ManagerApiException(
-                "Manager API circuit breaker is open",
-                "integration.circuit-open",
-                HttpStatus.SERVICE_UNAVAILABLE,
-                throwable
-            );
-        }
-        if (throwable instanceof ManagerApiException managerApiException) {
-            log.warn("Manager API operation failed operation={} status={} exceptionType={}",
-                operation,
-                managerApiException.getHttpStatus().value(),
-                throwable.getClass().getSimpleName());
-            return managerApiException;
-        }
-        log.warn("Manager API operation failed operation={} exceptionType={}",
-            operation, throwable.getClass().getSimpleName());
-        if (throwable instanceof RuntimeException runtimeException) {
-            return runtimeException;
-        }
-        return new ManagerApiException(
-            "Manager API operation failed",
-            "integration.unexpected",
-            HttpStatus.INTERNAL_SERVER_ERROR,
-            throwable
-        );
+        throw integrationFallback.handle(INTEGRATION_NAME, throwable);
     }
 
     private Optional<String> findTokenInCache() {
@@ -142,7 +109,7 @@ public class ManagerService {
 
         ManagerAuthResponse response = apiClientExecutor.execute(
             INTEGRATION_NAME,
-            ManagerApiOperation.LOGIN,
+            OperationSafety.IDEMPOTENT,
             () -> managerClient.login(
                 request,
                 managerApiProperties.userAgent(),

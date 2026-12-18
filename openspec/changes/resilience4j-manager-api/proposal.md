@@ -6,8 +6,8 @@ A integração com a Manager API, responsável pela autenticação externa e pel
 
 ## What Changes
 
-- Configurar a instância Resilience4j `managerApi` de Retry e Circuit Breaker nos perfis principal, local e de teste.
-- Classificar falhas da Manager API por operação, distinguindo falha transitória repetível, falha transitória não repetível para envio de e-mail e erro definitivo.
+- Configurar uma política Resilience4j compartilhada `externalIntegration` e a instância `managerApi` herdando dela. Novas integrações criam apenas a própria instância com `base-config: externalIntegration`, sem duplicar a política.
+- Classificar falhas de qualquer integração externa pela segurança da operação, idempotente ou não idempotente, distinguindo falha transitória repetível, falha transitória não repetível e erro definitivo, com exceções e fallback genéricos reutilizáveis.
 - Aplicar `@Retry` e `@CircuitBreaker` nos métodos públicos do `ManagerService`, mantendo a interface Feign sem anotações de resiliência.
 - Restringir a repetição do envio de e-mail a `503` explícito e a falha de conexão anterior ao processamento, evitando duplicidade após timeout ambíguo.
 - Remover o `@Async` redundante do `ManagerService.sendEmailNotification`, manter o async no `EmailSenderImpl` e registrar sucesso somente após a chamada síncrona ao gateway concluir.
@@ -18,7 +18,7 @@ A integração com a Manager API, responsável pela autenticação externa e pel
 
 ### New Capabilities
 
-- `engineering/external-integration-resilience`: Define Retry, Circuit Breaker, classificação de falhas, fallback e observabilidade segura para a integração HTTP com a Manager API.
+- `engineering/external-integration-resilience`: Define Retry, Circuit Breaker, classificação de falhas, fallback e observabilidade segura para integrações HTTP externas, começando pela Manager API.
 
 ### Modified Capabilities
 
@@ -27,7 +27,7 @@ Nenhuma capability funcional existente muda de contrato HTTP.
 ## Impact
 
 - **Bounded contexts / camadas impactados:** `com.buddy.api.integrations.clients.manager`, `com.buddy.api.integrations.clients.configs`, `com.buddy.api.commons.exceptions` e `com.buddy.api.domains.account.email.services.impl`.
-- **Configuração:** `application.yml`, `application-local.yml` e `application-test.yml`.
+- **Configuração:** política comum em `application.yml`, herdada pelo perfil `local`; `application-local.yml` guarda somente o que é do ambiente local. O perfil de teste sobrescreve janela e esperas para testes determinísticos.
 - **Testes:** `units/` para classificação e fluxo de e-mail; `integrations/clients/` com WireMock para Retry, Circuit Breaker e fallback.
 - **Contrato HTTP:** sem alteração de rotas, payloads ou snapshot OpenAPI.
 

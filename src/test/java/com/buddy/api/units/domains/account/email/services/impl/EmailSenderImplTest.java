@@ -12,7 +12,7 @@ import com.buddy.api.commons.configurations.properties.EmailProperties;
 import com.buddy.api.commons.configurations.properties.EmailProperties.Template;
 import com.buddy.api.commons.configurations.properties.EmailProperties.TemplateWithUrl;
 import com.buddy.api.commons.configurations.properties.EmailProperties.Templates;
-import com.buddy.api.commons.exceptions.ManagerApiException;
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
 import com.buddy.api.domains.account.email.services.EmailTemplateLoaderService;
 import com.buddy.api.domains.account.email.services.impl.EmailSenderImpl;
 import com.buddy.api.domains.valueobjects.EmailAddress;
@@ -213,7 +213,7 @@ class EmailSenderImplTest extends UnitTestAbstract {
             assertThatThrownBy(
                 () -> emailSender.dispatchPasswordChangedNotification(
                     accountId, new EmailAddress(userEmail)))
-                .isInstanceOf(ManagerApiException.class)
+                .isInstanceOf(ExternalIntegrationException.class)
                 .hasMessage(EMAIL_SERVICE_FAILURE);
         }
     }

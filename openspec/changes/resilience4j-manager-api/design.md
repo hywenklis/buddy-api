@@ -12,23 +12,23 @@ O projeto usa Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0, OpenFeign e Res
 
 A ordem padrão do Resilience4j é Retry por fora e Circuit Breaker por dentro. Portanto, cada tentativa é registrada pelo Circuit Breaker. `CallNotPermittedException` é ignorada pelo Retry para não repetir chamada rejeitada por circuito aberto.
 
-### Classificação de falhas
+### Classificação de falhas genérica
 
-`ApiClientExecutor` recebe a operação (`LOGIN` ou `EMAIL_NOTIFICATION`) e traduz a falha para:
+A camada `integrations/clients/configs/resilience` concentra a política reutilizável por qualquer integração externa. `OperationSafety` declara, em tabelas de status e de falhas de transporte, o que pode repetir em operação idempotente e em operação não idempotente. `ExternalFailureClassifier` traduz a falha para exceções genéricas de `commons/exceptions`:
 
-- `RetryableManagerApiException`: falha transitória que pode ser repetida com segurança.
-- `TransientManagerApiException`: falha transitória registrada pelo Circuit Breaker, mas não repetida.
-- `ManagerApiException`: erro definitivo, sem Retry e sem registro de falha do Circuit Breaker.
+- `RetryableExternalIntegrationException`: falha transitória que pode ser repetida com segurança.
+- `TransientExternalIntegrationException`: falha transitória registrada pelo Circuit Breaker, mas não repetida.
+- `ExternalIntegrationException`: erro definitivo, sem Retry e sem registro de falha do Circuit Breaker. `ManagerApiException` permanece como especialização compatível.
 
-No login, timeout, falha de conexão e `502`, `503` e `504` são repetíveis. No envio de e-mail, somente `503` explícito e falha de conexão comprovadamente anterior ao processamento são repetíveis. Timeout de leitura, `502` e `504` no envio são transitórios não repetíveis, porque o gateway pode ter processado o e-mail antes da resposta se perder. Erros `4xx` nunca são repetidos nem contam como falha do provedor.
+Em operação idempotente, como o login, timeout, falha de conexão e `502`, `503` e `504` são repetíveis. Em operação não idempotente, como o envio de e-mail, somente `503` explícito e falha de conexão comprovadamente anterior ao processamento são repetíveis. Timeout de leitura, `502` e `504` no envio são transitórios não repetíveis, porque o gateway pode ter processado o e-mail antes da resposta se perder. Erros `4xx` nunca são repetidos nem contam como falha do provedor. Uma nova integração informa o nome e a segurança de cada operação ao `ApiClientExecutor` e reutiliza classificação, exceções e `ExternalIntegrationFallback`, sem copiar cadeias de decisão.
 
 ### Configuração
 
-A instância `managerApi` usa 3 tentativas, espera inicial de 500 ms e backoff exponencial com multiplicador 2. O Circuit Breaker usa janela `COUNT_BASED` de 20 chamadas, mínimo de 10, limiar de 50 por cento, espera de 60 segundos em estado aberto, 3 chamadas em half-open e transição automática para half-open. O perfil de teste usa janela e esperas menores para testes determinísticos.
+A política compartilhada `externalIntegration` fica em `application.yml`, que vale para todos os perfis: 3 tentativas, espera inicial de 500 ms, backoff exponencial com multiplicador 2, Circuit Breaker com janela `COUNT_BASED` de 20 chamadas, mínimo de 10, limiar de 50 por cento, espera de 60 segundos em estado aberto, 3 chamadas em half-open e transição automática. A instância `managerApi` só declara `base-config: externalIntegration`. Uma futura integração faz o mesmo com o próprio nome e sobrescreve apenas o que for diferente. `application-local.yml` é o perfil de desenvolvimento local, com banco, Redis, CORS e credenciais locais, e herda o `application.yml`, por isso não repete a política de resiliência. Em produção, o perfil `prod` recebe o restante do Config Server e também herda a política comum. O perfil de teste usa janela e esperas menores para testes determinísticos.
 
 ### Fallback e logs
 
-O fallback do Circuit Breaker registra operação, tipo da exceção e status quando disponível, sem destinatários, corpo do e-mail, token ou credenciais. Ele nunca simula sucesso: relança a falha original ou traduz circuito aberto para `ManagerApiException` com status `503`.
+O fallback do Circuit Breaker registra operação, tipo da exceção e status quando disponível, sem destinatários, corpo do e-mail, token ou credenciais. Ele nunca simula sucesso: relança a falha original ou traduz circuito aberto para `ExternalIntegrationException` com status `503`.
 
 ### Async
 

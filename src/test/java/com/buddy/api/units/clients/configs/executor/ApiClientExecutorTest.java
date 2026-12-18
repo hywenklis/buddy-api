@@ -3,12 +3,13 @@ package com.buddy.api.units.clients.configs.executor;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 
-import com.buddy.api.commons.exceptions.ManagerApiException;
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
 import com.buddy.api.integrations.clients.configs.exceptions.ClientBadRequestException;
 import com.buddy.api.integrations.clients.configs.exceptions.ClientUnauthorizedException;
 import com.buddy.api.integrations.clients.configs.exceptions.GenericClientException;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
-import com.buddy.api.integrations.clients.configs.executor.ManagerApiOperation;
+import com.buddy.api.integrations.clients.configs.resilience.ExternalFailureClassifier;
+import com.buddy.api.integrations.clients.configs.resilience.OperationSafety;
 import feign.FeignException;
 import feign.Request;
 import feign.RetryableException;
@@ -33,7 +34,7 @@ class ApiClientExecutorTest {
 
     @BeforeEach
     void setUp() {
-        apiClientExecutor = new ApiClientExecutor();
+        apiClientExecutor = new ApiClientExecutor(new ExternalFailureClassifier());
     }
 
     @Nested
@@ -47,7 +48,7 @@ class ApiClientExecutorTest {
             Supplier<String> successfulAction = () -> expectedResult;
 
             String actualResult = apiClientExecutor.execute(
-                integrationName, ManagerApiOperation.LOGIN, successfulAction);
+                integrationName, OperationSafety.IDEMPOTENT, successfulAction);
 
             assertThat(actualResult).isEqualTo(expectedResult);
         }
@@ -66,11 +67,11 @@ class ApiClientExecutorTest {
             };
 
             assertThatThrownBy(() -> apiClientExecutor.execute(
-                integrationName, ManagerApiOperation.LOGIN, failingAction))
-                .isInstanceOf(ManagerApiException.class)
+                integrationName, OperationSafety.IDEMPOTENT, failingAction))
+                .isInstanceOf(ExternalIntegrationException.class)
                 .hasMessage("Authentication failed for external service: " + integrationName)
                 .satisfies(ex -> {
-                    final var managerApiException = (ManagerApiException) ex;
+                    final var managerApiException = (ExternalIntegrationException) ex;
 
                     assertThat(managerApiException.getFieldName())
                         .isEqualTo("integration.credentials");
@@ -89,11 +90,11 @@ class ApiClientExecutorTest {
             };
 
             assertThatThrownBy(() -> apiClientExecutor.execute(
-                integrationName, ManagerApiOperation.LOGIN, failingAction))
-                .isInstanceOf(ManagerApiException.class)
+                integrationName, OperationSafety.IDEMPOTENT, failingAction))
+                .isInstanceOf(ExternalIntegrationException.class)
                 .hasMessage("Invalid request for external service: " + integrationName)
                 .satisfies(ex -> {
-                    final var managerApiException = (ManagerApiException) ex;
+                    final var managerApiException = (ExternalIntegrationException) ex;
 
                     assertThat(managerApiException.getFieldName())
                         .isEqualTo("integration.request");
@@ -112,11 +113,11 @@ class ApiClientExecutorTest {
             };
 
             assertThatThrownBy(() -> apiClientExecutor.execute(
-                integrationName, ManagerApiOperation.LOGIN, failingAction))
-                .isInstanceOf(ManagerApiException.class)
+                integrationName, OperationSafety.IDEMPOTENT, failingAction))
+                .isInstanceOf(ExternalIntegrationException.class)
                 .hasMessage("Transient failure in external service: " + integrationName)
                 .satisfies(ex -> {
-                    final var managerApiException = (ManagerApiException) ex;
+                    final var managerApiException = (ExternalIntegrationException) ex;
 
                     assertThat(managerApiException.getFieldName())
                         .isEqualTo("integration.transient");
@@ -128,23 +129,23 @@ class ApiClientExecutorTest {
 
         @ParameterizedTest
         @CsvSource({
-            "LOGIN, 502, com.buddy.api.commons.exceptions.RetryableManagerApiException",
-            "LOGIN, 503, com.buddy.api.commons.exceptions.RetryableManagerApiException",
-            "LOGIN, 504, com.buddy.api.commons.exceptions.RetryableManagerApiException",
-            "EMAIL_NOTIFICATION, 502, "
-                + "com.buddy.api.commons.exceptions.TransientManagerApiException",
-            "EMAIL_NOTIFICATION, 503, "
-                + "com.buddy.api.commons.exceptions.RetryableManagerApiException",
-            "EMAIL_NOTIFICATION, 504, "
-                + "com.buddy.api.commons.exceptions.TransientManagerApiException",
-            "LOGIN, 500, com.buddy.api.commons.exceptions.TransientManagerApiException",
-            "EMAIL_NOTIFICATION, 400, com.buddy.api.commons.exceptions.ManagerApiException"
+            "IDEMPOTENT, 502, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "IDEMPOTENT, 503, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "IDEMPOTENT, 504, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "NON_IDEMPOTENT, 502, "
+                + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
+            "NON_IDEMPOTENT, 503, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException",
+            "NON_IDEMPOTENT, 504, "
+                + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
+            "IDEMPOTENT, 500, com.buddy.api.commons.exceptions.TransientExternalIntegrationException",
+            "NON_IDEMPOTENT, 400, com.buddy.api.commons.exceptions.ExternalIntegrationException"
         })
         @DisplayName("should classify HTTP failures by operation and status")
         void execute_whenHttpFailure_shouldClassifyByOperationAndStatus(
-            final ManagerApiOperation operation,
+            final OperationSafety operation,
             final int status,
-            final Class<? extends ManagerApiException> expectedType
+            final Class<? extends ExternalIntegrationException> expectedType
         ) {
             Supplier<Void> failingAction = () -> {
                 throw new GenericClientException("Failure", "{}", status);
@@ -153,24 +154,24 @@ class ApiClientExecutorTest {
             assertThatThrownBy(
                 () -> apiClientExecutor.execute(integrationName, operation, failingAction))
                 .isExactlyInstanceOf(expectedType)
-                .satisfies(ex -> assertThat(((ManagerApiException) ex).getHttpStatus().value())
+                .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus().value())
                     .isEqualTo(status));
         }
 
         @ParameterizedTest
         @CsvSource({
-            "LOGIN, CONNECT, com.buddy.api.commons.exceptions.RetryableManagerApiException, 503",
-            "EMAIL_NOTIFICATION, CONNECT, "
-                + "com.buddy.api.commons.exceptions.RetryableManagerApiException, 503",
-            "LOGIN, TIMEOUT, com.buddy.api.commons.exceptions.RetryableManagerApiException, 504",
-            "EMAIL_NOTIFICATION, TIMEOUT, "
-                + "com.buddy.api.commons.exceptions.TransientManagerApiException, 504"
+            "IDEMPOTENT, CONNECT, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 503",
+            "NON_IDEMPOTENT, CONNECT, "
+                + "com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 503",
+            "IDEMPOTENT, TIMEOUT, com.buddy.api.commons.exceptions.RetryableExternalIntegrationException, 504",
+            "NON_IDEMPOTENT, TIMEOUT, "
+                + "com.buddy.api.commons.exceptions.TransientExternalIntegrationException, 504"
         })
         @DisplayName("should classify transport failures by operation and cause")
         void execute_whenTransportFailure_shouldClassifyByOperationAndCause(
-            final ManagerApiOperation operation,
+            final OperationSafety operation,
             final String failureKind,
-            final Class<? extends ManagerApiException> expectedType,
+            final Class<? extends ExternalIntegrationException> expectedType,
             final int expectedStatus
         ) {
             final Throwable cause = "CONNECT".equals(failureKind)
@@ -191,7 +192,7 @@ class ApiClientExecutorTest {
             assertThatThrownBy(
                 () -> apiClientExecutor.execute(integrationName, operation, failingAction))
                 .isExactlyInstanceOf(expectedType)
-                .satisfies(ex -> assertThat(((ManagerApiException) ex).getHttpStatus().value())
+                .satisfies(ex -> assertThat(((ExternalIntegrationException) ex).getHttpStatus().value())
                     .isEqualTo(expectedStatus));
         }
 
@@ -206,13 +207,13 @@ class ApiClientExecutorTest {
             };
 
             assertThatThrownBy(() -> apiClientExecutor.execute(
-                integrationName, ManagerApiOperation.LOGIN, failingAction))
-                .isInstanceOf(ManagerApiException.class)
+                integrationName, OperationSafety.IDEMPOTENT, failingAction))
+                .isInstanceOf(ExternalIntegrationException.class)
                 .hasMessage(
                     "Unexpected error while communicating with external service: " + integrationName
                 )
                 .satisfies(ex -> {
-                    final var managerApiException = (ManagerApiException) ex;
+                    final var managerApiException = (ExternalIntegrationException) ex;
                     assertThat(managerApiException.getFieldName())
                         .isEqualTo("integration.unexpected");
 
