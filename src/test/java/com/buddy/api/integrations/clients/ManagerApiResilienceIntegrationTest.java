@@ -85,6 +85,7 @@ class ManagerApiResilienceIntegrationTest {
     void resetCircuitBreaker() {
         wireMockServer.resetAll();
         circuitBreaker().reset();
+        TestConfig.CACHED_TOKEN.set(null);
     }
 
     @AfterEach
@@ -256,12 +257,15 @@ class ManagerApiResilienceIntegrationTest {
         ExternalIntegrationFallback.class})
     static class TestConfig {
 
+        static final java.util.concurrent.atomic.AtomicReference<String> CACHED_TOKEN =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
         @Bean
         @SuppressWarnings("unchecked")
         RedisTemplate<String, String> redisTemplate() {
             final RedisTemplate<String, String> redisTemplate = mock(RedisTemplate.class);
             final ValueOperations<String, String> valueOperations = mock(ValueOperations.class);
-            final var cachedToken = new java.util.concurrent.atomic.AtomicReference<String>();
+            final var cachedToken = CACHED_TOKEN;
             when(redisTemplate.opsForValue()).thenReturn(valueOperations);
             when(valueOperations.get(org.mockito.ArgumentMatchers.anyString()))
                 .thenAnswer(invocation -> cachedToken.get());
