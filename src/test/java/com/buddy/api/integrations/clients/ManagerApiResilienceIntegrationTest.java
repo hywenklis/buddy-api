@@ -19,6 +19,7 @@ import com.buddy.api.integrations.clients.configs.FeignConfig;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
 import com.buddy.api.integrations.clients.configs.resilience.ExternalFailureClassifier;
 import com.buddy.api.integrations.clients.configs.resilience.ExternalIntegrationFallback;
+import com.buddy.api.integrations.clients.manager.ManagerResilientOperations;
 import com.buddy.api.integrations.clients.manager.ManagerService;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -71,6 +72,7 @@ class ManagerApiResilienceIntegrationTest {
     private static final String LOGIN_PATH = "/manager/v1/auth/login";
     private static final String GATEWAY_PATH = "/manager/v1/gateway";
     private static final String RESILIENCE_INSTANCE = "managerApi";
+    private static final String LOGIN_INSTANCE = "managerApiLogin";
 
     @InjectWireMock
     private WireMockServer wireMockServer;
@@ -85,12 +87,14 @@ class ManagerApiResilienceIntegrationTest {
     void resetCircuitBreaker() {
         wireMockServer.resetAll();
         circuitBreaker().reset();
+        loginCircuitBreaker().reset();
         TestConfig.CACHED_TOKEN.set(null);
     }
 
     @AfterEach
     void resetCircuitBreakerAfterTest() {
         circuitBreaker().reset();
+        loginCircuitBreaker().reset();
     }
 
     @Test
@@ -144,6 +148,43 @@ class ManagerApiResilienceIntegrationTest {
 
         wireMockServer.verify(exactly(3), postRequestedFor(urlEqualTo(LOGIN_PATH)));
         wireMockServer.verify(exactly(1), postRequestedFor(urlEqualTo(GATEWAY_PATH)));
+        assertThat(loginCircuitBreaker().getMetrics().getNumberOfFailedCalls()).isEqualTo(2);
+        assertThat(loginCircuitBreaker().getMetrics().getNumberOfSuccessfulCalls()).isEqualTo(1);
+        assertThat(circuitBreaker().getMetrics().getNumberOfFailedCalls()).isZero();
+        assertThat(circuitBreaker().getMetrics().getNumberOfSuccessfulCalls()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Should send with cached token when login circuit is open")
+    void sendEmail_whenLoginCircuitOpenAndTokenCached_shouldUseGateway() {
+        stubSuccessfulLogin();
+        wireMockServer.stubFor(post(urlEqualTo(GATEWAY_PATH))
+            .willReturn(aResponse().withStatus(200)));
+        sendEmail();
+        loginCircuitBreaker().transitionToOpenState();
+
+        sendEmail();
+
+        wireMockServer.verify(exactly(1), postRequestedFor(urlEqualTo(LOGIN_PATH)));
+        wireMockServer.verify(exactly(2), postRequestedFor(urlEqualTo(GATEWAY_PATH)));
+        assertThat(circuitBreaker().getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+    }
+
+    @Test
+    @DisplayName("Should reject login without calling gateway when login circuit is open")
+    void sendEmail_whenLoginCircuitOpenAndNoCachedToken_shouldUseLoginFallback() {
+        loginCircuitBreaker().transitionToOpenState();
+
+        assertThatThrownBy(this::sendEmail)
+            .isExactlyInstanceOf(ExternalIntegrationException.class)
+            .satisfies(ex -> {
+                final ExternalIntegrationException exception = (ExternalIntegrationException) ex;
+                assertThat(exception.getHttpStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                assertThat(exception.getFieldName()).isEqualTo("integration.circuit-open");
+            });
+
+        wireMockServer.verify(exactly(0), postRequestedFor(urlEqualTo(LOGIN_PATH)));
+        wireMockServer.verify(exactly(0), postRequestedFor(urlEqualTo(GATEWAY_PATH)));
     }
 
     @Test
@@ -238,6 +279,10 @@ class ManagerApiResilienceIntegrationTest {
         return circuitBreakerRegistry.circuitBreaker(RESILIENCE_INSTANCE);
     }
 
+    private CircuitBreaker loginCircuitBreaker() {
+        return circuitBreakerRegistry.circuitBreaker(LOGIN_INSTANCE);
+    }
+
     @Configuration
     @EnableConfigurationProperties({FeignProperties.class, ManagerApiProperties.class})
     @ImportAutoConfiguration({
@@ -253,7 +298,8 @@ class ManagerApiResilienceIntegrationTest {
         basePackages = "com.buddy.api.integrations.clients",
         defaultConfiguration = FeignConfig.class
     )
-    @Import({ManagerService.class, ApiClientExecutor.class, ExternalFailureClassifier.class,
+    @Import({ManagerService.class, ManagerResilientOperations.class, ApiClientExecutor.class,
+        ExternalFailureClassifier.class,
         ExternalIntegrationFallback.class})
     static class TestConfig {
 

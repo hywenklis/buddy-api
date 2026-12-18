@@ -9,7 +9,7 @@
 ## 2. Resilience4j na Manager API
 
 - [x] 2.1 Configurar a política compartilhada `externalIntegration` em `application.yml`, instância `managerApi` herdando dela, perfil local herdando sem duplicar e perfil de teste com janela e esperas menores.
-- [x] 2.2 Aplicar `@Retry` e `@CircuitBreaker` com fallback seguro em `ManagerService`.
+- [x] 2.2 Aplicar `@Retry` e `@CircuitBreaker` com fallback seguro em `ManagerResilientOperations`, com instâncias separadas para login e gateway.
 - [x] 2.3 Registrar `Retryer.NEVER_RETRY` em `FeignConfig` e cobrir a fiação em testes `units/`.
 - [x] 2.4 Remover `@Async` redundante de `ManagerService.sendEmailNotification`, ajustar `EmailSenderImpl` e atualizar testes `units/`.
 

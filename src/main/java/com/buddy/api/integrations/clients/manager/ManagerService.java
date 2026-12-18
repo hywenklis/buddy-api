@@ -2,15 +2,10 @@ package com.buddy.api.integrations.clients.manager;
 
 import com.buddy.api.commons.configurations.cache.CacheKeys;
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
-import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
-import com.buddy.api.integrations.clients.configs.resilience.ExternalIntegrationFallback;
-import com.buddy.api.integrations.clients.configs.resilience.OperationSafety;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
 import com.buddy.api.integrations.clients.manager.request.ManagerEmailContent;
 import com.buddy.api.integrations.clients.manager.request.ManagerGatewayRequest;
 import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
-import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
-import io.github.resilience4j.retry.annotation.Retry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -25,13 +20,9 @@ import org.springframework.stereotype.Service;
 public class ManagerService {
     private static final String MANAGER_API_TOKEN_CACHE_KEY =
         CacheKeys.APP_PREFIX + "manager-token";
-    private static final String INTEGRATION_NAME = "manager-api";
-    private static final String RESILIENCE_INSTANCE = "managerApi";
 
-    private final ManagerClient managerClient;
     private final ManagerApiProperties managerApiProperties;
-    private final ApiClientExecutor apiClientExecutor;
-    private final ExternalIntegrationFallback integrationFallback;
+    private final ManagerResilientOperations resilientOperations;
     private final RedisTemplate<String, String> redisTemplate;
     private final Object tokenLock = new Object();
 
@@ -47,8 +38,6 @@ public class ManagerService {
         }
     }
 
-    @Retry(name = RESILIENCE_INSTANCE)
-    @CircuitBreaker(name = RESILIENCE_INSTANCE, fallbackMethod = "fallbackSendEmailNotification")
     public void sendEmailNotification(final List<String> recipients,
                                       final String from,
                                       final String subject,
@@ -74,24 +63,9 @@ public class ManagerService {
             emailContent
         );
 
-        apiClientExecutor.execute(
-            INTEGRATION_NAME,
-            OperationSafety.NON_IDEMPOTENT,
-            () -> managerClient.sendNotification(
-                "Bearer " + token,
-                gatewayRequest
-            )
-        );
+        resilientOperations.sendNotification(token, gatewayRequest);
 
         log.info("Email dispatch instruction accepted by Manager API gateway");
-    }
-
-    private void fallbackSendEmailNotification(final List<String> recipients,
-                                               final String from,
-                                               final String subject,
-                                               final String body,
-                                               final Throwable throwable) {
-        throw integrationFallback.handle(INTEGRATION_NAME, throwable);
     }
 
     private Optional<String> findTokenInCache() {
@@ -107,14 +81,10 @@ public class ManagerService {
             false
         );
 
-        ManagerAuthResponse response = apiClientExecutor.execute(
-            INTEGRATION_NAME,
-            OperationSafety.IDEMPOTENT,
-            () -> managerClient.login(
-                request,
-                managerApiProperties.userAgent(),
-                managerApiProperties.ipAddress()
-            )
+        ManagerAuthResponse response = resilientOperations.login(
+            request,
+            managerApiProperties.userAgent(),
+            managerApiProperties.ipAddress()
         );
 
         String newToken = response.token();

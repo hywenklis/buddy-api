@@ -33,6 +33,8 @@ resilience4j:
     instances:
       managerApi:
         base-config: externalIntegration
+      managerApiLogin:
+        base-config: externalIntegration
   retry:
     configs:
       externalIntegration:
@@ -46,6 +48,8 @@ resilience4j:
           - io.github.resilience4j.circuitbreaker.CallNotPermittedException
     instances:
       managerApi:
+        base-config: externalIntegration
+      managerApiLogin:
         base-config: externalIntegration
       tokenBlocklist:
         max-attempts: 3

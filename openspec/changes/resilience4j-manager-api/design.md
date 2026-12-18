@@ -8,7 +8,7 @@ O projeto usa Java 21, Spring Boot 4.2.0, Spring Cloud 2026.0.0, OpenFeign e Res
 
 ### Anotações no service
 
-`@Retry` e `@CircuitBreaker` ficam nos métodos públicos de `ManagerService`, um bean Spring comum interceptado por AOP. A interface Feign permanece apenas como contrato HTTP, sem fallback e sem depender da ordem de criação do proxy do OpenFeign.
+`@Retry` e `@CircuitBreaker` ficam nos métodos públicos de `ManagerResilientOperations`, um bean Spring comum interceptado por AOP. `ManagerService` orquestra cache de token e montagem do pedido fora das anotações. O login usa a instância `managerApiLogin` e o gateway usa `managerApi`, as duas herdando `externalIntegration`, para falha só de login não recusar envio com token em cache e falha de gateway não contar como falha de login. A interface Feign permanece apenas como contrato HTTP, sem fallback e sem depender da ordem de criação do proxy do OpenFeign.
 
 A ordem padrão do Resilience4j é Retry por fora e Circuit Breaker por dentro. Portanto, cada tentativa é registrada pelo Circuit Breaker. `CallNotPermittedException` é ignorada pelo Retry para não repetir chamada rejeitada por circuito aberto.
 
@@ -24,7 +24,7 @@ Em operação idempotente, como o login, timeout, falha de conexão e `502`, `50
 
 ### Configuração
 
-A política compartilhada `externalIntegration` fica em `application.yml`, que vale para todos os perfis: 3 tentativas, espera inicial de 500 ms, backoff exponencial com multiplicador 2, Circuit Breaker com janela `COUNT_BASED` de 20 chamadas, mínimo de 10, limiar de 50 por cento, espera de 60 segundos em estado aberto, 3 chamadas em half-open e transição automática. A instância `managerApi` só declara `base-config: externalIntegration`. Uma futura integração faz o mesmo com o próprio nome e sobrescreve apenas o que for diferente. `application-local.yml` é o perfil de desenvolvimento local, com banco, Redis, CORS e credenciais locais, e herda o `application.yml`, por isso não repete a política de resiliência. Em produção, o perfil `prod` recebe o restante do Config Server e também herda a política comum. O perfil de teste usa janela e esperas menores para testes determinísticos.
+A política compartilhada `externalIntegration` fica em `application.yml`, que vale para todos os perfis: 3 tentativas, espera inicial de 500 ms, backoff exponencial com multiplicador 2, Circuit Breaker com janela `COUNT_BASED` de 20 chamadas, mínimo de 10, limiar de 50 por cento, espera de 60 segundos em estado aberto, 3 chamadas em half-open e transição automática. As instâncias `managerApi` e `managerApiLogin` só declaram `base-config: externalIntegration`. Uma futura integração faz o mesmo com o próprio nome e sobrescreve apenas o que for diferente. `application-local.yml` é o perfil de desenvolvimento local, com banco, Redis, CORS e credenciais locais, e herda o `application.yml`, por isso não repete a política de resiliência. Em produção, o perfil `prod` recebe o restante do Config Server e também herda a política comum. O perfil de teste usa janela e esperas menores para testes determinísticos.
 
 ### Fallback e logs
 

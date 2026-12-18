@@ -28,8 +28,8 @@ public class CustomErrorDecoder implements ErrorDecoder {
             );
         }
 
-        log.error("Error calling external service: methodKey={}, status={}, responseBody={}",
-            methodKey, response.status(), responseBody);
+        log.error("Error calling external service: methodKey={}, status={}",
+            methodKey, response.status());
 
         final String errorMessage = "Error calling external service: " + methodKey;
 

@@ -35,13 +35,19 @@ O sistema SHALL repetir chamadas a uma integração externa no máximo 3 vezes, 
 
 ### Requirement: Circuit Breaker protege a Manager API
 
-O sistema SHALL abrir o Circuit Breaker `managerApi` quando a taxa de falhas transitórias atingir o limiar configurado e SHALL rejeitar novas chamadas durante o período aberto sem chamar o cliente Feign.
+O sistema SHALL abrir o Circuit Breaker `managerApi` do gateway quando a taxa de falhas transitórias do gateway atingir o limiar configurado e SHALL rejeitar novas chamadas ao gateway durante o período aberto sem chamar o cliente Feign. O login SHALL usar a instância separada `managerApiLogin`, herdando a mesma política, para que falhas só de login não recusem um envio com token válido em cache.
 
 #### Scenario: Circuito aberto usa fallback sem chamar o cliente
 
 - **WHEN** o Circuit Breaker está aberto e uma nova operação é solicitada
 - **THEN** o sistema SHALL NOT chamar o `ManagerClient`
 - **AND** SHALL propagar falha `503` sem simular sucesso.
+
+#### Scenario: Circuito de login aberto não bloqueia token em cache
+
+- **WHEN** o Circuit Breaker `managerApiLogin` está aberto e existe token válido em cache
+- **THEN** o sistema SHALL enviar pelo gateway usando o token em cache
+- **AND** SHALL NOT chamar o login.
 
 #### Scenario: Erro do cliente não abre o circuito
 
@@ -50,7 +56,7 @@ O sistema SHALL abrir o Circuit Breaker `managerApi` quando a taxa de falhas tra
 
 ### Requirement: Fallback e logs sem dados sensíveis
 
-O fallback SHALL registrar operação, tipo de exceção e status quando disponível, sem destinatários, corpo de e-mail, token ou credenciais, e SHALL propagar a falha ao chamador.
+O fallback SHALL registrar operação, tipo de exceção e status quando disponível, sem destinatários, corpo de e-mail, token ou credenciais, e SHALL propagar a falha ao chamador. O decoder de erro do Feign SHALL NOT registrar o corpo bruto da resposta de erro.
 
 #### Scenario: Falha de envio não registra sucesso
 
