@@ -99,11 +99,45 @@ buddy:
         - "https://buddyclient.vercel.app"
 
 resilience4j:
-  retry:
+  circuitbreaker:
+    configs:
+      externalIntegration:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 4
+        minimum-number-of-calls: 4
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - com.buddy.api.commons.exceptions.RetryableExternalIntegrationException
+          - com.buddy.api.commons.exceptions.TransientExternalIntegrationException
     instances:
+      managerApi:
+        base-config: externalIntegration
+      managerApiLogin:
+        base-config: externalIntegration
+  retry:
+    configs:
+      externalIntegration:
+        max-attempts: 3
+        wait-duration: 10ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.buddy.api.commons.exceptions.RetryableExternalIntegrationException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances:
+      managerApi:
+        base-config: externalIntegration
+      managerApiLogin:
+        base-config: externalIntegration
       tokenBlocklist:
         max-attempts: 3
         wait-duration: 10ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
         retry-exceptions:
           - org.springframework.dao.DataAccessException
           - io.lettuce.core.RedisException

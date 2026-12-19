@@ -8,6 +8,7 @@ import com.buddy.api.integrations.clients.configs.error.CustomErrorDecoder;
 import com.buddy.api.integrations.clients.manager.ManagerClient;
 import feign.Logger;
 import feign.Request;
+import feign.Retryer;
 import feign.codec.ErrorDecoder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,12 @@ class FeignConfigTest {
     }
 
     @Test
+    @DisplayName("Should disable Feign internal retryer")
+    void feignRetryer_shouldNeverRetry() {
+        assertThat(feignConfig.feignRetryer()).isSameAs(Retryer.NEVER_RETRY);
+    }
+
+    @Test
     @DisplayName("Should wire FeignConfig as defaultConfiguration for ManagerClient")
     void contextWiring_shouldConfigureManagerClientViaDefaultConfiguration() {
         final var contextRunner = new ApplicationContextRunner()
@@ -89,12 +96,15 @@ class FeignConfigTest {
                 factory.getInstance(MANAGER_CLIENT_NAME, Logger.Level.class);
             final ErrorDecoder errorDecoder =
                 factory.getInstance(MANAGER_CLIENT_NAME, ErrorDecoder.class);
+            final Retryer retryer =
+                factory.getInstance(MANAGER_CLIENT_NAME, Retryer.class);
 
             assertThat(options.connectTimeoutMillis()).isEqualTo(3500);
             assertThat(options.readTimeoutMillis()).isEqualTo(9000);
             assertThat(options.isFollowRedirects()).isTrue();
             assertThat(loggerLevel).isEqualTo(Logger.Level.HEADERS);
             assertThat(errorDecoder).isInstanceOf(CustomErrorDecoder.class);
+            assertThat(retryer).isSameAs(Retryer.NEVER_RETRY);
         });
     }
 
