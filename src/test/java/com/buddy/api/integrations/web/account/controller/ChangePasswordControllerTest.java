@@ -87,7 +87,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
                     .header(AUTHORIZATION, BEARER + testUser.jwt())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
             List<SecurityAuditEventEntity> auditEvents = securityAuditEventRepository.findAll()
                 .stream()
@@ -233,7 +233,7 @@ class ChangePasswordControllerTest extends IntegrationTestAbstract {
             mockMvc.perform(patch(CHANGE_PASSWORD_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         }
     }
 }

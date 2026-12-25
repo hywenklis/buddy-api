@@ -34,12 +34,12 @@ public interface PetV2ControllerDoc {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "401",
-            description = "Unauthorized - Invalid authentication credentials",
+            description = "Unauthorized - Missing or invalid authentication credentials",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(
             responseCode = "403",
-            description = "Forbidden - Missing token, unverified account, or requires shelter role",
+            description = "Forbidden - Unverified account or requires shelter role",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class))
         ),
@@ -101,7 +101,7 @@ public interface PetV2ControllerDoc {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "401",
-            description = "Unauthorized - Invalid authentication credentials",
+            description = "Unauthorized - Missing or invalid authentication credentials",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(

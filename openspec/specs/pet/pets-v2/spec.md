@@ -33,7 +33,7 @@ O sistema SHALL permitir que usuários autenticados com perfil ativo de abrigo (
 #### Scenario: Requisição de cadastro sem autenticação ou com credenciais inválidas
 
 - **WHEN** um cliente envia `POST /v2/pets/register` sem token de autenticação válido
-- **THEN** a camada de segurança SHALL bloquear a requisição antes de executar o controller retornando `403 Forbidden` (ausência de token) ou `401 Unauthorized` (credenciais inválidas).
+- **THEN** a camada de segurança SHALL bloquear a requisição antes de executar o controller retornando `401 Unauthorized`, conforme o requisito "Unauthenticated Requests Answer 401 With CORS" da spec `authentication/session-security`.
 
 #### Scenario: Requisição de cadastro sem role SHELTER ou sem verificação
 
@@ -140,7 +140,7 @@ O sistema SHALL permitir atualização parcial via `PUT /v2/pets/{id}` apenas pa
 #### Scenario: Atualização sem autenticação ou sem role autorizada
 
 - **WHEN** uma requisição `PUT /v2/pets/{id}` é enviada sem token, com credenciais inválidas ou por usuário sem `ROLE_SHELTER`/`ROLE_ADMIN` ou sem `SCOPE_VERIFIED`
-- **THEN** a camada de segurança SHALL bloquear a requisição com `403 Forbidden` (sem token ou sem permissão) ou `401 Unauthorized` (credenciais inválidas).
+- **THEN** a camada de segurança SHALL bloquear a requisição com `401 Unauthorized` (sem token ou com credenciais inválidas) ou `403 Forbidden` (sem permissão).
 
 #### Scenario: Atualização de pet inexistente
 

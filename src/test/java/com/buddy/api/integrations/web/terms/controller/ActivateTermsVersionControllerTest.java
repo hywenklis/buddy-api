@@ -83,12 +83,12 @@ class ActivateTermsVersionControllerTest extends IntegrationTestAbstract {
     class SecurityScenarios {
 
         @Test
-        @DisplayName("Should return 403 Forbidden when no token is provided")
-        void should_return_403_when_no_token() throws Exception {
+        @DisplayName("Should return 401 Unauthorized when no token is provided")
+        void should_return_401_when_no_token() throws Exception {
             final var activateUrl = String.format(ACTIVATE_URL_TEMPLATE, UUID.randomUUID());
 
             mockMvc.perform(patch(activateUrl))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         }
 
         @Test
