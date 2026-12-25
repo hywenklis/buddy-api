@@ -1,6 +1,7 @@
 package com.buddy.api.units.commons.configurations.secutiry.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.buddy.api.commons.configurations.security.jwt.JwtAuthenticationFilter;
 import com.buddy.api.commons.configurations.security.jwt.JwtUtil;
 import com.buddy.api.commons.configurations.security.jwt.TokenBlocklistService;
+import com.buddy.api.commons.exceptions.NotFoundException;
 import com.buddy.api.units.UnitTestAbstract;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -174,6 +176,23 @@ class JwtAuthenticationFilterTest extends UnitTestAbstract {
             .thenThrow(new UsernameNotFoundException("User deleted"));
 
         jwtAuthenticationFilter.doFilter(request, response, filterChain);
+
+        verify(filterChain, times(1)).doFilter(request, response);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should proceed without authentication when the token account no longer exists")
+    void doFilter_withAccountNotFound_proceedsWithoutAuthentication() throws Exception {
+        when(jwtUtil.extractAccessToken(request)).thenReturn(Optional.of(VALID_JWT));
+        when(jwtUtil.getEmailFromToken(VALID_JWT)).thenReturn(EMAIL_VALUE);
+        when(jwtUtil.getIssuedAtMillisFromToken(VALID_JWT))
+            .thenReturn(System.currentTimeMillis());
+        when(userDetailsService.loadUserByUsername(EMAIL_VALUE))
+            .thenThrow(new NotFoundException("email", "Account not found"));
+
+        assertThatCode(() -> jwtAuthenticationFilter.doFilter(request, response, filterChain))
+            .doesNotThrowAnyException();
 
         verify(filterChain, times(1)).doFilter(request, response);
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();

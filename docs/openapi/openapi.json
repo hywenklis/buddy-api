@@ -1960,7 +1960,7 @@
                 }
               }
             },
-            "description" : "Unauthorized - Invalid authentication credentials"
+            "description" : "Unauthorized - Missing or invalid authentication credentials"
           },
           "403" : {
             "content" : {
@@ -1970,7 +1970,7 @@
                 }
               }
             },
-            "description" : "Forbidden - Missing token, unverified account, or requires shelter role"
+            "description" : "Forbidden - Unverified account or requires shelter role"
           },
           "422" : {
             "content" : {
@@ -2094,7 +2094,7 @@
                 }
               }
             },
-            "description" : "Unauthorized - Invalid authentication credentials"
+            "description" : "Unauthorized - Missing or invalid authentication credentials"
           },
           "403" : {
             "content" : {
