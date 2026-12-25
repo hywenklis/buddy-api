@@ -132,8 +132,8 @@ class RateLimitAspectTest extends UnitTestAbstract {
         assertThat(keyCaptor.getAllValues())
             .extracting(key -> new String(key, StandardCharsets.UTF_8))
             .containsExactlyInAnyOrder(
-                "rate-limit:count:test:email:" + email,
-                "rate-limit:count:test:ip:0.0.0.0"
+                "buddy-api:rate-limit:count:test:email:" + email,
+                "buddy-api:rate-limit:count:test:ip:0.0.0.0"
             );
     }
 
@@ -165,7 +165,7 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should accept requests when emailSpel is blank without logging errors")
     void should_accept_requests_when_email_spel_is_blank() throws Exception {
-        final byte[] ipKey = key("rate-limit:count:test:ip:0.0.0.0");
+        final byte[] ipKey = key("buddy-api:rate-limit:count:test:ip:0.0.0.0");
         allowBuckets(ipKey);
 
         aspect.checkRateLimit(mock(JoinPoint.class),
@@ -178,7 +178,7 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @DisplayName("Should key routes without email by the resolved user instead of the IP")
     void should_key_by_resolved_user() throws Exception {
         final String email = RandomEmailUtils.generateValidEmail();
-        final byte[] userKey = key("rate-limit:count:test:user:" + email);
+        final byte[] userKey = key("buddy-api:rate-limit:count:test:user:" + email);
         when(rateLimitUserResolver.resolve(RateLimited.UserKey.AUTHENTICATED_USER))
             .thenReturn(Optional.of(email));
         allowBuckets(userKey);
@@ -193,7 +193,7 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @DisplayName("Should resolve the user from the source declared on the route")
     void should_resolve_user_from_declared_source() throws Exception {
         final String email = RandomEmailUtils.generateValidEmail();
-        final byte[] userKey = key("rate-limit:count:test:user:" + email);
+        final byte[] userKey = key("buddy-api:rate-limit:count:test:user:" + email);
         when(rateLimitUserResolver.resolve(RateLimited.UserKey.REFRESH_TOKEN))
             .thenReturn(Optional.of(email));
         allowBuckets(userKey);
@@ -207,7 +207,7 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should fall back to the IP bucket when no user is resolved")
     void should_key_by_ip_when_no_user_is_resolved() throws Exception {
-        final byte[] ipKey = key("rate-limit:count:test:ip:0.0.0.0");
+        final byte[] ipKey = key("buddy-api:rate-limit:count:test:ip:0.0.0.0");
         when(rateLimitUserResolver.resolve(RateLimited.UserKey.AUTHENTICATED_USER))
             .thenReturn(Optional.empty());
         allowBuckets(ipKey);
@@ -221,7 +221,7 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @Test
     @DisplayName("Should use the IP bucket when no other key exists and IP limiting is disabled")
     void should_key_by_ip_when_no_other_key_exists_and_ip_is_disabled() throws Exception {
-        final byte[] ipKey = key("rate-limit:count:test:ip:0.0.0.0");
+        final byte[] ipKey = key("buddy-api:rate-limit:count:test:ip:0.0.0.0");
         allowBuckets(ipKey);
 
         aspect.checkRateLimit(joinPoint(RandomEmailUtils.generateValidEmail()),
@@ -234,8 +234,8 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @DisplayName("Should keep email and IP buckets without resolving a user for email routes")
     void should_keep_email_and_ip_buckets_when_email_resolves() throws Exception {
         final String email = RandomEmailUtils.generateValidEmail();
-        final byte[] emailKey = key("rate-limit:count:test:email:" + email);
-        final byte[] ipKey = key("rate-limit:count:test:ip:0.0.0.0");
+        final byte[] emailKey = key("buddy-api:rate-limit:count:test:email:" + email);
+        final byte[] ipKey = key("buddy-api:rate-limit:count:test:ip:0.0.0.0");
         allowBuckets(emailKey, ipKey);
 
         aspect.checkRateLimit(joinPoint(email),
@@ -251,7 +251,7 @@ class RateLimitAspectTest extends UnitTestAbstract {
     @DisplayName("Should reject requests when the user bucket is exhausted")
     void should_reject_when_user_bucket_is_exhausted() throws Exception {
         final String email = RandomEmailUtils.generateValidEmail();
-        final byte[] userKey = key("rate-limit:count:test:user:" + email);
+        final byte[] userKey = key("buddy-api:rate-limit:count:test:user:" + email);
         when(rateLimitUserResolver.resolve(RateLimited.UserKey.AUTHENTICATED_USER))
             .thenReturn(Optional.of(email));
         stubRateLimitProperties();

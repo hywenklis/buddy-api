@@ -33,7 +33,7 @@ import org.springframework.data.redis.core.ValueOperations;
 @DisplayName("Unit Tests for ManagerService")
 class ManagerServiceTest extends UnitTestAbstract {
 
-    private static final String CACHE_KEY = "manager-api:token";
+    private static final String CACHE_KEY = "buddy-api:manager-token";
     private static final String INTEGRATION_NAME = "manager-api";
 
     @Mock

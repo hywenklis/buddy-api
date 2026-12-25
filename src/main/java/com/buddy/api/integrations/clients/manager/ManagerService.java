@@ -1,5 +1,6 @@
 package com.buddy.api.integrations.clients.manager;
 
+import com.buddy.api.commons.configurations.cache.CacheKeys;
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
 import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
@@ -20,7 +21,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ManagerService {
-    private static final String MANAGER_API_TOKEN_CACHE_KEY = "manager-api:token";
+    private static final String MANAGER_API_TOKEN_CACHE_KEY =
+        CacheKeys.APP_PREFIX + "manager-token";
     private static final String INTEGRATION_NAME = "manager-api";
 
     private final ManagerClient managerClient;

@@ -8,7 +8,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,7 +28,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,7 +84,7 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
         }
 
         @Test
@@ -162,6 +160,7 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
             ).forField("rateLimit",
                 "Too many verification requests. Please wait a minute before trying again.");
+            waitUntilNotificationEmailSucceeds(maxAttempts);
         }
     }
 
@@ -309,7 +308,7 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(1);
+            waitUntilNotificationEmailSucceeds(1);
             final String previousToken = sentVerificationTokens().getFirst();
 
             mockMvc.perform(post(VERIFICATION_URL + PATH_EMAIL_VERIFICATION_REQUEST)
@@ -317,7 +316,7 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
                     .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted());
 
-            waitUntilWireMockReceives(2);
+            waitUntilNotificationEmailSucceeds(2);
             final String currentToken = sentVerificationTokens().stream()
                 .filter(token -> !token.equals(previousToken))
                 .findFirst()
@@ -445,14 +444,5 @@ class EmailVerificationControllerTest extends IntegrationTestAbstract {
             .filter(Matcher::find)
             .map(matcher -> matcher.group(1))
             .toList();
-    }
-
-    private void waitUntilWireMockReceives(final int expectedCount) {
-        await()
-            .atMost(5, TimeUnit.SECONDS)
-            .pollInterval(100, TimeUnit.MILLISECONDS)
-            .untilAsserted(() ->
-                verify(expectedCount, postRequestedFor(urlEqualTo(MANAGER_NOTIFICATION_API_URL)))
-            );
     }
 }

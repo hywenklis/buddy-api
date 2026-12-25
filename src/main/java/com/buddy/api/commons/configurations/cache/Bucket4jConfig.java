@@ -1,10 +1,12 @@
 package com.buddy.api.commons.configurations.cache;
 
+import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
 import io.github.bucket4j.distributed.proxy.ProxyManager;
 import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.api.StatefulRedisConnection;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -57,6 +59,9 @@ public class Bucket4jConfig {
     public ProxyManager<byte[]> proxyManager(
         final StatefulRedisConnection<byte[], byte[]> connection
     ) {
-        return LettuceBasedProxyManager.builderFor(connection.async()).build();
+        return LettuceBasedProxyManager.builderFor(connection.async())
+            .withExpirationStrategy(ExpirationAfterWriteStrategy
+                .basedOnTimeForRefillingBucketUpToMax(Duration.ofMinutes(1)))
+            .build();
     }
 }

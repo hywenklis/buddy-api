@@ -36,7 +36,7 @@ class TermsControllerTest extends IntegrationTestAbstract {
                 .andExpect(jsonPath("$.publicationDate")
                     .value(activeTerm.getPublicationDate().toString()));
 
-            assertThat(redisTemplate.hasKey("terms::active")).isTrue();
+            assertThat(redisTemplate.hasKey("buddy-api:terms:active")).isTrue();
 
             mockMvc.perform(get(TERMS_ACTIVE_URL))
                 .andExpect(status().isOk())

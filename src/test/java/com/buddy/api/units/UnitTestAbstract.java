@@ -36,5 +36,5 @@ public abstract class UnitTestAbstract {
         SHELTER.name()
     );
     protected static final String ORIGIN_NAME = "Origin";
-    protected static final String RATE_LIMIT_COUNT = "rate-limit:count:";
+    protected static final String RATE_LIMIT_COUNT = "buddy-api:rate-limit:count:";
 }

@@ -1,5 +1,6 @@
 package com.buddy.api.commons.configurations.cache.aspects;
 
+import com.buddy.api.commons.configurations.cache.CacheKeys;
 import com.buddy.api.commons.configurations.cache.RateLimitUserResolver;
 import com.buddy.api.commons.configurations.cache.annotations.RateLimited;
 import com.buddy.api.commons.configurations.properties.RateLimitProperties;
@@ -34,7 +35,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Slf4j
 public class RateLimitAspect {
 
-    private static final String RATE_LIMIT_COUNT_KEY_PREFIX = "rate-limit:count:";
+    private static final String RATE_LIMIT_COUNT_KEY_PREFIX =
+        CacheKeys.RATE_LIMIT_COUNT_PREFIX;
     private final ProxyManager<byte[]> proxyManager;
     private final RateLimitProperties rateLimitProperties;
     private final RateLimitUserResolver rateLimitUserResolver;
