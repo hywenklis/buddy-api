@@ -22,6 +22,7 @@ import com.buddy.api.integrations.configs.TestContainersConfig;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
@@ -58,6 +59,9 @@ public abstract class IntegrationTestAbstract {
 
     @Autowired
     protected CacheManager cacheManager;
+
+    @Autowired(required = false)
+    protected CircuitBreakerRegistry circuitBreakerRegistry;
 
     @Autowired(required = false)
     protected Flyway flyway;
@@ -165,6 +169,10 @@ public abstract class IntegrationTestAbstract {
 
         if (wireMockServer != null) {
             wireMockServer.resetAll();
+        }
+
+        if (circuitBreakerRegistry != null) {
+            circuitBreakerRegistry.circuitBreaker("managerApi").reset();
         }
     }
 

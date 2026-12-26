@@ -98,6 +98,11 @@ manager:
     app-id: "5a5192be-c4bf-4ebb-924d-731ba927a0fd"
 
 buddy:
+  feign:
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+    follow-redirects: false
+    logger-level: BASIC
   rate:
     limit:
       max-attempts: 5
@@ -117,6 +122,12 @@ buddy:
         subject: "Sua senha foi alterada com sucesso"
         template-path: "templates/email-password-changed.html"
   security:
+    disposable-email:
+      blocklist-url: https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/refs/heads/main/disposable_email_blocklist.conf
+      sync-enabled: true
+      connect-timeout-ms: 3000
+      read-timeout-ms: 5000
+      refresh-interval-ms: 86400000
     encryption-key: "ChangeMeToARandomStringOf32Chars"
     algorithm: "AES/GCM/NoPadding"
     tag-length: 128
@@ -131,8 +142,40 @@ buddy:
         - "https://buddyclient.vercel.app"
 
 resilience4j:
-  retry:
+  circuitbreaker:
+    configs:
+      externalIntegration:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - com.buddy.api.commons.exceptions.RetryableExternalIntegrationException
+          - com.buddy.api.commons.exceptions.TransientExternalIntegrationException
     instances:
+      managerApi:
+        base-config: externalIntegration
+      managerApiLogin:
+        base-config: externalIntegration
+  retry:
+    configs:
+      externalIntegration:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.buddy.api.commons.exceptions.RetryableExternalIntegrationException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances:
+      managerApi:
+        base-config: externalIntegration
+      managerApiLogin:
+        base-config: externalIntegration
       tokenBlocklist:
         max-attempts: 3
         wait-duration: 200ms

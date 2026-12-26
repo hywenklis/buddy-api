@@ -2,7 +2,6 @@ package com.buddy.api.integrations.clients.manager;
 
 import com.buddy.api.commons.configurations.cache.CacheKeys;
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
-import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
 import com.buddy.api.integrations.clients.manager.request.ManagerEmailContent;
 import com.buddy.api.integrations.clients.manager.request.ManagerGatewayRequest;
@@ -10,11 +9,9 @@ import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -23,11 +20,9 @@ import org.springframework.stereotype.Service;
 public class ManagerService {
     private static final String MANAGER_API_TOKEN_CACHE_KEY =
         CacheKeys.APP_PREFIX + "manager-token";
-    private static final String INTEGRATION_NAME = "manager-api";
 
-    private final ManagerClient managerClient;
     private final ManagerApiProperties managerApiProperties;
-    private final ApiClientExecutor apiClientExecutor;
+    private final ManagerResilientOperations resilientOperations;
     private final RedisTemplate<String, String> redisTemplate;
     private final Object tokenLock = new Object();
 
@@ -43,13 +38,12 @@ public class ManagerService {
         }
     }
 
-    @Async
-    public CompletableFuture<Void> sendEmailNotification(final List<String> recipients,
-                                                         final String from,
-                                                         final String subject,
-                                                         final String body
+    public void sendEmailNotification(final List<String> recipients,
+                                      final String from,
+                                      final String subject,
+                                      final String body
     ) {
-        log.info("Preparing to send email notification to Manager API - Gateway");
+        log.info("Preparing to send email notification to Manager API gateway");
         final String token = getValidToken();
 
         final var emailContent = new ManagerEmailContent(
@@ -69,15 +63,9 @@ public class ManagerService {
             emailContent
         );
 
-        apiClientExecutor.execute(INTEGRATION_NAME, () ->
-            managerClient.sendNotification(
-                "Bearer " + token,
-                gatewayRequest
-            )
-        );
+        resilientOperations.sendNotification(token, gatewayRequest);
 
-        log.info("Email dispatch instruction sent successfuly to recipients: {}", recipients);
-        return CompletableFuture.completedFuture(null);
+        log.info("Email dispatch instruction accepted by Manager API gateway");
     }
 
     private Optional<String> findTokenInCache() {
@@ -93,12 +81,10 @@ public class ManagerService {
             false
         );
 
-        ManagerAuthResponse response = apiClientExecutor.execute(INTEGRATION_NAME, () ->
-            managerClient.login(
-                request,
-                managerApiProperties.userAgent(),
-                managerApiProperties.ipAddress()
-            )
+        ManagerAuthResponse response = resilientOperations.login(
+            request,
+            managerApiProperties.userAgent(),
+            managerApiProperties.ipAddress()
         );
 
         String newToken = response.token();

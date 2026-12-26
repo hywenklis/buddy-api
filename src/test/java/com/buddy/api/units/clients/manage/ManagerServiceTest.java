@@ -11,15 +11,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.buddy.api.commons.configurations.properties.ManagerApiProperties;
-import com.buddy.api.integrations.clients.configs.executor.ApiClientExecutor;
-import com.buddy.api.integrations.clients.manager.ManagerClient;
+import com.buddy.api.integrations.clients.manager.ManagerResilientOperations;
 import com.buddy.api.integrations.clients.manager.ManagerService;
 import com.buddy.api.integrations.clients.manager.request.ManagerAuthRequest;
+import com.buddy.api.integrations.clients.manager.request.ManagerEmailContent;
+import com.buddy.api.integrations.clients.manager.request.ManagerGatewayRequest;
 import com.buddy.api.integrations.clients.manager.response.ManagerAuthResponse;
 import com.buddy.api.units.UnitTestAbstract;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -34,16 +35,12 @@ import org.springframework.data.redis.core.ValueOperations;
 class ManagerServiceTest extends UnitTestAbstract {
 
     private static final String CACHE_KEY = "buddy-api:manager-token";
-    private static final String INTEGRATION_NAME = "manager-api";
-
-    @Mock
-    private ManagerClient managerClient;
 
     @Mock
     private ManagerApiProperties managerApiProperties;
 
     @Mock
-    private ApiClientExecutor apiClientExecutor;
+    private ManagerResilientOperations resilientOperations;
 
     @Mock
     private RedisTemplate<String, String> redisTemplate;
@@ -98,16 +95,10 @@ class ManagerServiceTest extends UnitTestAbstract {
             when(managerApiProperties.userAgent()).thenReturn(expectedUserAgent);
             when(managerApiProperties.ipAddress()).thenReturn(expectedIpAddress);
 
-            when(managerClient.login(any(ManagerAuthRequest.class),
+            when(resilientOperations.login(any(ManagerAuthRequest.class),
                 eq(expectedUserAgent),
                 eq(expectedIpAddress)))
                 .thenReturn(authResponse);
-
-            when(apiClientExecutor.execute(eq(INTEGRATION_NAME), any(Supplier.class)))
-                .thenAnswer(invocation -> {
-                    Supplier<ManagerAuthResponse> supplier = invocation.getArgument(1);
-                    return supplier.get();
-                });
 
             final var resultToken = managerService.getValidToken();
 
@@ -115,7 +106,7 @@ class ManagerServiceTest extends UnitTestAbstract {
             thenAssertNewTokenWasCached(authResponse.token(), authResponse.expiresIn());
 
             final var requestCaptor = ArgumentCaptor.forClass(ManagerAuthRequest.class);
-            verify(managerClient, times(1))
+            verify(resilientOperations, times(1))
                 .login(requestCaptor.capture(), eq(expectedUserAgent), eq(expectedIpAddress));
 
             ManagerAuthRequest capturedRequest = requestCaptor.getValue();
@@ -164,14 +155,14 @@ class ManagerServiceTest extends UnitTestAbstract {
 
         @Test
         @DisplayName(
-            "Given the API executor throws an exception, "
+            "Given the resilient login throws an exception, "
                 + "when getting a token, "
                 + "then it should propagate the exception"
         )
-        void givenApiExecutorThrowsException_whenGetValidToken_thenPropagatesException() {
+        void givenResilientLoginThrowsException_whenGetValidToken_thenPropagatesException() {
             final var expectedException = new RuntimeException("API is down");
             givenCacheIsEmpty();
-            when(apiClientExecutor.execute(eq(INTEGRATION_NAME), any(Supplier.class)))
+            when(resilientOperations.login(any(ManagerAuthRequest.class), any(), any()))
                 .thenThrow(expectedException);
 
             assertThatThrownBy(() -> managerService.getValidToken())
@@ -199,6 +190,28 @@ class ManagerServiceTest extends UnitTestAbstract {
         }
     }
 
+    @Test
+    @DisplayName("Given a cached token, when sending email, then it should use the gateway")
+    void givenCachedToken_whenSendEmailNotification_thenUsesGateway() {
+        givenTokenExistsInCache("cached-token");
+        when(managerApiProperties.appId()).thenReturn("buddy-app");
+
+        managerService.sendEmailNotification(
+            List.of("recipient@example.com"), "no-reply@example.com", "Subject", "<p>Body</p>");
+
+        final var requestCaptor = ArgumentCaptor.forClass(ManagerGatewayRequest.class);
+        verify(resilientOperations, times(1))
+            .sendNotification(eq("cached-token"), requestCaptor.capture());
+        final ManagerGatewayRequest<?> gatewayRequest = requestCaptor.getValue();
+        assertThat(gatewayRequest.appId()).isEqualTo("buddy-app");
+        assertThat(gatewayRequest.path()).isEqualTo("/api/v1/emails");
+        assertThat(gatewayRequest.httpMethod()).isEqualTo("POST");
+        final var content = (ManagerEmailContent) gatewayRequest.content();
+        assertThat(content.recipients()).containsExactly("recipient@example.com");
+        assertThat(content.subject()).isEqualTo("Subject");
+        verify(resilientOperations, never()).login(any(), any(), any());
+    }
+
     private void givenTokenExistsInCache(final String token) {
         when(valueOperations.get(CACHE_KEY)).thenReturn(token);
     }
@@ -222,16 +235,11 @@ class ManagerServiceTest extends UnitTestAbstract {
         when(managerApiProperties.userAgent()).thenReturn(UUID.randomUUID().toString());
         when(managerApiProperties.ipAddress()).thenReturn(UUID.randomUUID().toString());
 
-        when(managerClient.login(
+        when(resilientOperations.login(
             authRequest,
             managerApiProperties.userAgent(),
             managerApiProperties.ipAddress())
         ).thenReturn(responseToReturn);
-
-        when(apiClientExecutor.execute(eq(INTEGRATION_NAME), any(Supplier.class)))
-            .thenAnswer(invocation ->
-                invocation.<Supplier<ManagerAuthResponse>>getArgument(1).get()
-            );
     }
 
     private ManagerAuthResponse buildValidAuthResponse() {
@@ -250,7 +258,7 @@ class ManagerServiceTest extends UnitTestAbstract {
     }
 
     private void thenAssertNoApiCallWasMade() {
-        verify(apiClientExecutor, never()).execute(anyString(), any(Supplier.class));
+        verify(resilientOperations, never()).login(any(), any(), any());
     }
 
     private void thenAssertNothingWasCached() {

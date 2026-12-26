@@ -1,55 +1,51 @@
 package com.buddy.api.integrations.clients.configs.executor;
 
-import com.buddy.api.commons.exceptions.ManagerApiException;
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
 import com.buddy.api.integrations.clients.configs.exceptions.ClientBadRequestException;
 import com.buddy.api.integrations.clients.configs.exceptions.ClientUnauthorizedException;
 import com.buddy.api.integrations.clients.configs.exceptions.GenericClientException;
+import com.buddy.api.integrations.clients.configs.resilience.ExternalFailureClassifier;
+import com.buddy.api.integrations.clients.configs.resilience.OperationSafety;
+import feign.FeignException;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ApiClientExecutor {
 
-    public <T> T execute(final String integrationName, final Supplier<T> action) {
+    private final ExternalFailureClassifier failureClassifier;
+
+    public <T> T execute(final String integrationName,
+                         final OperationSafety safety,
+                         final Supplier<T> action) {
         try {
             return action.get();
         } catch (final ClientUnauthorizedException e) {
-            log.warn("Authentication failure in [{}]. Status: {}, Body: {}",
-                integrationName, e.getStatus(), e.getErrorBody());
-            throw new ManagerApiException(
-                "Authentication failed for external service: " + integrationName,
-                "integration.credentials",
-                HttpStatus.valueOf(e.getStatus()), e
-            );
-
+            throw definitive(integrationName, e.getStatus(),
+                "Authentication failed for external service: ", "integration.credentials", e);
         } catch (final ClientBadRequestException e) {
-            log.warn("Invalid request to [{}]. Status: {}, Body: {}",
-                integrationName, e.getStatus(), e.getErrorBody());
-            throw new ManagerApiException(
-                "Invalid request for external service: " + integrationName,
-                "integration.request",
-                HttpStatus.valueOf(e.getStatus()), e
-            );
-
+            throw definitive(integrationName, e.getStatus(),
+                "Invalid request for external service: ", "integration.request", e);
         } catch (final GenericClientException e) {
-            log.error("Generic client error in [{}]. Status: {}, Body: {}",
-                integrationName, e.getStatus(), e.getErrorBody(), e);
-            throw new ManagerApiException(
-                "Error in external service: " + integrationName,
-                "integration.error",
-                HttpStatus.valueOf(e.getStatus()), e
-            );
-
-        } catch (final feign.FeignException e) {
-            log.error("Unexpected error during [{}] integration call.", integrationName, e);
-            throw new ManagerApiException(
-                "Unexpected error while communicating with external service: " + integrationName,
-                "integration.unexpected",
-                HttpStatus.INTERNAL_SERVER_ERROR, e
-            );
+            throw failureClassifier.classify(integrationName, safety, e.getStatus(), e);
+        } catch (final FeignException e) {
+            throw failureClassifier.classify(integrationName, safety, e);
         }
+    }
+
+    private ExternalIntegrationException definitive(final String integrationName,
+                                                    final int status,
+                                                    final String messagePrefix,
+                                                    final String field,
+                                                    final Throwable cause) {
+        log.warn("Definitive external service failure in [{}] status={}",
+            integrationName, status);
+        return new ExternalIntegrationException(
+            messagePrefix + integrationName, field, HttpStatus.valueOf(status), cause);
     }
 }

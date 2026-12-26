@@ -1,6 +1,7 @@
 package com.buddy.api.domains.account.email.services.impl;
 
 import com.buddy.api.commons.configurations.properties.EmailProperties;
+import com.buddy.api.commons.exceptions.ExternalIntegrationException;
 import com.buddy.api.domains.account.email.services.EmailSender;
 import com.buddy.api.domains.account.email.services.EmailTemplateLoaderService;
 import com.buddy.api.domains.valueobjects.EmailAddress;
@@ -38,7 +39,7 @@ public class EmailSenderImpl implements EmailSender {
                 htmlBody
             );
             log.info("Verification email successfully sent to account={}", accountId);
-        } catch (com.buddy.api.commons.exceptions.ManagerApiException e) {
+        } catch (ExternalIntegrationException e) {
             log.error("Failed to send email verification for account={}", accountId, e);
             throw e;
         }
@@ -62,7 +63,7 @@ public class EmailSenderImpl implements EmailSender {
                 htmlBody
             );
             log.info("Password recovery email successfully sent to account={}", accountId);
-        } catch (com.buddy.api.commons.exceptions.ManagerApiException e) {
+        } catch (ExternalIntegrationException e) {
             log.error("Failed to send password recovery email for account={}", accountId, e);
             throw e;
         }
@@ -83,7 +84,7 @@ public class EmailSenderImpl implements EmailSender {
                 htmlBody
             );
             log.info("Password changed notification successfully sent to account={}", accountId);
-        } catch (com.buddy.api.commons.exceptions.ManagerApiException e) {
+        } catch (ExternalIntegrationException e) {
             log.error("Failed to send password changed notification for account={}", accountId, e);
             throw e;
         }
