@@ -77,8 +77,8 @@ class CreateTermsVersionControllerTest extends IntegrationTestAbstract {
     class SecurityScenarios {
 
         @Test
-        @DisplayName("Should return 403 Forbidden when no token is provided")
-        void should_return_403_when_no_token() throws Exception {
+        @DisplayName("Should return 401 Unauthorized when no token is provided")
+        void should_return_401_when_no_token() throws Exception {
             final var request = CreateTermsVersionRequest.builder()
                 .versionTag(RandomStringUtils.secure().nextAlphanumeric(10))
                 .content(RandomStringUtils.secure().nextAlphanumeric(10))
@@ -88,7 +88,7 @@ class CreateTermsVersionControllerTest extends IntegrationTestAbstract {
             mockMvc.perform(post(TERMS_BASE_URL)
                     .contentType(APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         }
 
         @Test
